@@ -1,0 +1,1921 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Planilhei - Portal Financeiro</title>
+    
+    <!-- Tailwind CSS (Estilos) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Fontes -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;700&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
+    
+    <!-- React (Motor do Site) -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    
+    <!-- Babel (Tradutor de código) -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <style>
+        body { 
+            font-family: 'Inter', sans-serif; 
+            -webkit-tap-highlight-color: transparent; /* Remove highlight azul padrão no mobile */
+        }
+        h1, .font-serif { font-family: 'Playfair Display', serif; }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fadeIn {
+            animation: fadeIn 0.4s ease-out forwards;
+        }
+
+        /* Input Numérico Limpo */
+        input[type=number]::-webkit-inner-spin-button, 
+        input[type=number]::-webkit-outer-spin-button { 
+            -webkit-appearance: none; 
+            margin: 0; 
+        }
+        input[type=number] {
+            -moz-appearance: textfield;
+        }
+        
+        /* Animação do Gráfico */
+        .chart-line {
+            stroke-dasharray: 1000;
+            stroke-dashoffset: 1000;
+            animation: drawLine 1.5s ease-out forwards;
+        }
+        @keyframes drawLine {
+            to { stroke-dashoffset: 0; }
+        }
+
+        /* Scrollbar Personalizada (Apenas Desktop) */
+        @media (min-width: 768px) {
+            .custom-scrollbar::-webkit-scrollbar { width: 8px; height: 8px; }
+            .custom-scrollbar::-webkit-scrollbar-track { background: #f1f3f0; border-radius: 4px; }
+            .custom-scrollbar::-webkit-scrollbar-thumb { background: #a3b18a; border-radius: 4px; }
+            .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #606c38; }
+        }
+
+        /* ESTILOS DE IMPRESSÃO INTELIGENTE PARA GERADORES */
+        @media print {
+            body * { visibility: hidden; }
+            #printable-content, #printable-content * { visibility: visible; }
+            #printable-content {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+                margin: 0;
+                padding: 0;
+                background: white;
+            }
+            .no-print { display: none !important; }
+            * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+        }
+    </style>
+</head>
+<body class="bg-[#f1f3f0] text-[#2c3e2c] antialiased">
+    
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useMemo, useEffect, useRef } = React;
+
+        // --- ÍCONES OTIMIZADOS ---
+        const IconBase = ({ children, size = 24, className = "" }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>{children}</svg>
+        );
+
+        const Icons = {
+            Calculator: (props) => <IconBase {...props}><rect width="16" height="20" x="4" y="2" rx="2"/><line x1="8" x2="16" y1="6" y2="6"/><line x1="16" x2="16" y1="14" y2="18"/><path d="M16 10h.01"/><path d="M12 10h.01"/><path d="M8 10h.01"/><path d="M12 14h.01"/><path d="M8 14h.01"/><path d="M12 18h.01"/><path d="M8 18h.01"/></IconBase>,
+            Store: (props) => <IconBase {...props}><path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/><path d="M2 7h20"/><path d="M22 7v3a2 2 0 0 1-2 2v0a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 16 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 12 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 8 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 4 12v0a2 2 0 0 1-2-2V7"/></IconBase>,
+            Menu: (props) => <IconBase {...props}><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/></IconBase>,
+            X: (props) => <IconBase {...props}><path d="M18 6 6 18"/><path d="m6 6 12 12"/></IconBase>,
+            Sprout: (props) => <IconBase {...props}><path d="M7 20h10"/><path d="M10 20c5.5-2.5.8-6.4 3-10"/><path d="M9.5 9.4c1.1.8 1.8 2.2 2.3 3.7-2 .4-3.2.4-4.8-.3-1.2-.6-2.3-1.9-3-4.2 2.8-1.5 5.4-1.2 5.5-1.2z"/><path d="M14.1 6a7 7 0 0 0-1.1 4c1.9-.1 3.3-.6 4.3-1.4 1-1 1.6-2.3 1.7-4.6-2.7.1-5.2 2-4.9 2z"/></IconBase>,
+            ArrowLeft: (props) => <IconBase {...props}><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></IconBase>,
+            DollarSign: (props) => <IconBase {...props}><line x1="12" x2="12" y1="2" y2="22"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></IconBase>,
+            Briefcase: (props) => <IconBase {...props}><rect width="20" height="14" x="2" y="7" rx="2" ry="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></IconBase>,
+            Target: (props) => <IconBase {...props}><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></IconBase>,
+            Clock: (props) => <IconBase {...props}><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></IconBase>,
+            Percent: (props) => <IconBase {...props}><line x1="19" x2="5" y1="5" y2="19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/></IconBase>,
+            Package: (props) => <IconBase {...props}><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22v-9"/></IconBase>,
+            Tags: (props) => <IconBase {...props}><path d="m9 5 6-6 9 9-6 6-9-9V5Z"/><path d="M6 13 2 9l6-6h4"/><path d="M14 5h.01"/></IconBase>,
+            AlertCircle: (props) => <IconBase {...props}><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></IconBase>,
+            CheckCircle2: (props) => <IconBase {...props}><path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z"/><path d="m9 12 2 2 4-4"/></IconBase>,
+            HelpCircle: (props) => <IconBase {...props}><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></IconBase>,
+            TrendingUp: (props) => <IconBase {...props}><polyline points="23 6 13.5 15.5 8.5 10.5 1 18" /><polyline points="17 6 23 6 23 12" /></IconBase>,
+            Info: (props) => <IconBase {...props}><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></IconBase>,
+            Save: (props) => <IconBase {...props}><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></IconBase>,
+            Trash: (props) => <IconBase {...props}><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></IconBase>,
+            Truck: (props) => <IconBase {...props}><rect width="15" height="13" x="1" y="3"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></IconBase>,
+            Users: (props) => <IconBase {...props}><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></IconBase>,
+            BookOpen: (props) => <IconBase {...props}><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></IconBase>,
+            Scale: (props) => <IconBase {...props}><path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/><path d="M12 3v18"/><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/></IconBase>,
+            UserPlus: (props) => <IconBase {...props}><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" x2="19" y1="8" y2="14"/><line x1="22" x2="16" y1="11" y2="11"/></IconBase>,
+            Wallet: (props) => <IconBase {...props}><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/></IconBase>,
+            CreditCard: (props) => <IconBase {...props}><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></IconBase>,
+            Shield: (props) => <IconBase {...props}><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/></IconBase>,
+            Lock: (props) => <IconBase {...props}><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></IconBase>,
+            Zap: (props) => <IconBase {...props}><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></IconBase>,
+            MousePointer: (props) => <IconBase {...props}><path d="m3 3 7.07 16.97 2.51-7.39 7.39-2.51L3 3z"/><path d="m13 13 6 6"/></IconBase>,
+            Gift: (props) => <IconBase {...props}><polyline points="20 12 20 22 4 22 4 12"/><rect width="20" height="5" x="2" y="7"/><line x1="12" x2="12" y1="22" y2="7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></IconBase>,
+            FileText: (props) => <IconBase {...props}><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><line x1="16" x2="8" y1="13" y2="13"/><line x1="16" x2="8" y1="17" y2="17"/><line x1="10" x2="8" y1="9" y2="9"/></IconBase>,
+            Printer: (props) => <IconBase {...props}><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect width="12" height="8" x="6" y="14"/></IconBase>,
+            Upload: (props) => <IconBase {...props}><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></IconBase>,
+            Layout: (props) => <IconBase {...props}><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><line x1="3" x2="21" y1="9" y2="9"/><line x1="9" x2="9" y1="21" y2="9"/></IconBase>,
+            Plus: (props) => <IconBase {...props}><line x1="12" x2="12" y1="5" y2="19"/><line x1="5" x2="19" y1="12" y2="12"/></IconBase>,
+            Minus: (props) => <IconBase {...props}><line x1="5" x2="19" y1="12" y2="12"/></IconBase>,
+            ScrollText: (props) => <IconBase {...props}><path d="M8 21h12a2 2 0 0 0 2-2v-2H10v2a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v3h4"/><path d="M19 17V5a2 2 0 0 0-2-2H4"/></IconBase>,
+            Banknote: (props) => <IconBase {...props}><rect width="20" height="12" x="2" y="6" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/></IconBase>,
+        };
+
+        // --- UTILITÁRIOS ---
+
+        const formatCurrency = (value) => {
+            return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value);
+        };
+
+        const getDynamicFontSize = (value, baseSize = 'text-5xl') => {
+            const strVal = formatCurrency(value);
+            if (strVal.length > 18) return "text-xl md:text-2xl break-words whitespace-normal"; 
+            if (strVal.length > 14) return "text-2xl md:text-3xl"; 
+            if (strVal.length > 10) return "text-3xl md:text-4xl"; 
+            return `${baseSize} md:${baseSize}`; 
+        };
+
+        // --- COMPONENTES REUTILIZÁVEIS ---
+
+        const InputGroup = ({ label, value, setValue, icon: Icon, tooltip, optional, disabled, type="number", prefix, onChange }) => (
+            <div className={disabled ? "opacity-60 pointer-events-none" : ""}>
+                <label className="text-sm font-bold text-[#283618] mb-2 flex items-center gap-2">
+                    {Icon && <Icon size={14} />} {label}
+                    {optional && (
+                        <span className="ml-2 inline-flex items-center gap-1 bg-[#e9edc9] text-[#3a5a40] text-[9px] font-bold px-1.5 py-0.5 rounded border border-[#cbd5c0] uppercase tracking-wider">
+                            <Icons.CheckCircle2 size={8} /> Opcional
+                        </span>
+                    )}
+                    {tooltip && (
+                        <div className="group relative inline-flex items-center ml-1.5">
+                            <Icons.HelpCircle size={14} className="text-[#606c38] cursor-help" />
+                            <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-64 p-3 bg-[#1a261a] text-[#e9edc9] text-xs rounded-xl opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-50 shadow-xl text-center border border-[#3a5a40]">
+                                {tooltip}
+                            </div>
+                        </div>
+                    )}
+                </label>
+                <div className="relative group">
+                    {prefix && (
+                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[#606c38] text-sm font-bold pointer-events-none">
+                            {prefix}
+                        </span>
+                    )}
+                    <input
+                        type={type}
+                        value={value} 
+                        disabled={disabled}
+                        onFocus={(e) => e.target.select()} 
+                        onChange={(e) => {
+                            const val = e.target.value;
+                            if (onChange) {
+                                onChange(val);
+                            } else {
+                                setValue(type === "number" ? (val === "" ? "" : Number(val)) : val);
+                            }
+                        }}
+                        className={`w-full p-3 bg-white border border-[#dad7cd] rounded-lg focus:ring-2 focus:ring-[#606c38] focus:border-[#606c38] outline-none text-[#283618] font-bold transition-all shadow-sm group-hover:border-[#a3b18a] ${prefix ? 'pl-10' : ''}`}
+                    />
+                </div>
+            </div>
+        );
+
+        const SimpleLineChart = ({ data }) => {
+            if (!data || data.length === 0) return null;
+
+            const height = 200;
+            const width = 400;
+            const padding = 20;
+            const maxVal = Math.max(...data.map(d => d.balance)) || 1;
+            
+            const getX = (index) => (index / (data.length - 1 || 1)) * (width - padding * 2) + padding;
+            const getY = (val) => height - padding - (val / maxVal) * (height - padding * 2);
+
+            const createPath = (key) => data.map((d, i) => `${i === 0 ? 'M' : 'L'} ${getX(i)} ${getY(d[key])}`).join(' ');
+
+            return (
+                <div className="w-full h-48 mt-4 relative">
+                    <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-full overflow-visible">
+                        <line x1={padding} y1={height-padding} x2={width-padding} y2={height-padding} stroke="#3a5a40" strokeOpacity="0.3" strokeWidth="1" />
+                        <line x1={padding} y1={padding} x2={padding} y2={height-padding} stroke="#3a5a40" strokeOpacity="0.3" strokeWidth="1" />
+                        <path d={createPath('invested')} fill="none" stroke="#84a98c" strokeWidth="5" className="chart-line" />
+                        <path d={createPath('balance')} fill="none" stroke="#fefae0" strokeWidth="5" className="chart-line" />
+                    </svg>
+                    <div className="flex justify-center gap-4 mt-2 text-[10px] uppercase tracking-wider font-bold">
+                        <div className="flex items-center gap-1 text-[#84a98c]"><div className="w-3 h-3 bg-[#84a98c] rounded-full"></div> Investido</div>
+                        <div className="flex items-center gap-1 text-[#fefae0]"><div className="w-3 h-3 bg-[#fefae0] rounded-full"></div> Patrimônio</div>
+                    </div>
+                </div>
+            );
+        };
+
+        const QuickGuide = ({ steps }) => (
+            <div className="mt-8 bg-[#e9edc9]/30 border border-[#e9edc9] rounded-2xl p-6">
+                <h4 className="font-bold text-[#283618] mb-4 flex items-center gap-2">
+                    <Icons.BookOpen size={18} className="text-[#606c38]"/> Guia Rápido
+                </h4>
+                <ul className="space-y-3">
+                    {steps.map((step, i) => (
+                        <li key={i} className="flex gap-3 text-sm text-stone-600">
+                            <span className="font-bold text-[#606c38] shrink-0">{i+1}.</span>
+                            <span>{step}</span>
+                        </li>
+                    ))}
+                </ul>
+            </div>
+        );
+
+        const FeatureCard = ({ icon: Icon, title, desc, action }) => (
+            <div onClick={action} className="bg-white p-6 rounded-2xl shadow-sm border border-[#dad7cd] hover:border-[#606c38] hover:shadow-md transition-all cursor-pointer h-full flex flex-col group active:scale-95">
+                <div className="bg-[#f1f3f0] w-14 h-14 rounded-2xl flex items-center justify-center text-[#3a5a40] mb-5 group-hover:scale-110 group-hover:bg-[#e9edc9] transition duration-300"><Icon size={28} /></div>
+                <h3 className="font-bold text-xl text-[#283618] mb-2">{title}</h3>
+                <p className="text-stone-600 text-sm mb-6 leading-relaxed flex-1">{desc}</p>
+                <span className="text-sm font-bold text-[#606c38] group-hover:text-[#283618] flex items-center">Acessar <span className="ml-1">→</span></span>
+            </div>
+        );
+
+        // --- COMPONENTES DA SEÇÃO CALCULADORAS (MANTIDOS) ---
+
+        // 1. CALCULADORA DE SERVIÇOS
+        const PricingCalc = ({ onBack }) => {
+            const [income, setIncome] = useState(5000);
+            const [fixedCost, setFixedCost] = useState(800);
+            const [hoursDay, setHoursDay] = useState(6);
+            const [daysMonth, setDaysMonth] = useState(20);
+            const [taxes, setTaxes] = useState(10);
+            const [viewMode, setViewMode] = useState('month');
+            const [advancedMode, setAdvancedMode] = useState(false);
+            const [productivity, setProductivity] = useState(100); 
+            const [profitMargin, setProfitMargin] = useState(0); 
+            const [travelCost, setTravelCost] = useState(0);
+            const [taxEnabled, setTaxEnabled] = useState(true);
+            const [taxMode, setTaxMode] = useState('manual'); 
+            const [regime, setRegime] = useState('simples3');
+
+            const DAS_MEI_VAL = 76.00;
+            const taxRates = { 'mei': 0, 'simples3': 6.0, 'simples4': 4.5, 'simples5': 15.5, 'presumido': 16.33 };
+
+            const safeIncome = Number(income) || 0;
+            const safeFixedCost = Number(fixedCost) || 0;
+            const safeTravelCost = Number(travelCost) || 0; 
+            const safeTaxes = Number(taxes) || 0;
+            const safeHours = Number(hoursDay) || 0;
+            const safeDays = Number(daysMonth) || 0;
+            const safeProductivity = advancedMode ? (Number(productivity) || 100) / 100 : 1;
+            const safeProfit = advancedMode ? (Number(profitMargin) || 0) : 0;
+
+            const isMeiAuto = taxEnabled && taxMode === 'auto' && regime === 'mei';
+            const activeTaxRate = (taxEnabled && !isMeiAuto) ? safeTaxes : 0;
+            const activeFixedTax = isMeiAuto ? DAS_MEI_VAL : 0;
+            
+            const totalRates = activeTaxRate + safeProfit;
+            const divisor = (100 - totalRates) / 100;
+            const safeDivisor = divisor <= 0 ? 0.01 : divisor;
+            const revenueNeeded = (safeIncome + safeFixedCost + safeTravelCost + activeFixedTax) / safeDivisor;
+            const totalHoursNominal = safeHours * safeDays;
+            const totalHoursEffective = totalHoursNominal * safeProductivity;
+            const hourlyRate = totalHoursEffective > 0 ? revenueNeeded / totalHoursEffective : 0;
+            const dailyRate = hourlyRate * safeHours; 
+            const weeklyRate = revenueNeeded / 4; 
+
+            const getDisplayValue = () => {
+                switch(viewMode) {
+                    case 'hour': return hourlyRate;
+                    case 'day': return dailyRate;
+                    case 'week': return weeklyRate;
+                    default: return revenueNeeded;
+                }
+            };
+
+            const getDisplayLabel = () => {
+                switch(viewMode) {
+                    case 'hour': return "Valor por Hora (Técnica)";
+                    case 'day': return "Valor da Diária";
+                    case 'week': return "Valor Semanal";
+                    default: return "Meta de Faturamento";
+                }
+            };
+
+            const handleRegimeChange = (e) => {
+                const newRegime = e.target.value;
+                setRegime(newRegime);
+                setTaxes(taxRates[newRegime]);
+            };
+
+            const handleTaxModeChange = (mode) => {
+                setTaxMode(mode);
+                if (mode === 'auto') {
+                    setTaxes(taxRates[regime]);
+                }
+            };
+
+            return (
+                <div className="max-w-5xl mx-auto animate-fadeIn">
+                    <div className="flex items-center mb-6">
+                        <button onClick={onBack} className="flex items-center text-[#606c38] font-bold hover:underline gap-2 bg-white px-4 py-2 rounded-full shadow-sm w-fit mr-4 active:scale-95 transition-transform">
+                            <Icons.ArrowLeft size={18} /> Voltar
+                        </button>
+                    </div>
+                    <h2 className="text-3xl font-serif font-bold text-[#283618] mb-6">Precificação de Serviços</h2>
+
+                    <div className="grid md:grid-cols-2 gap-8">
+                        <div className="space-y-6">
+                            <div className="bg-white p-6 rounded-2xl border border-[#dad7cd] shadow-sm">
+                                <h3 className="font-bold text-[#283618] mb-4 flex items-center gap-2 text-lg"><Icons.Target className="text-[#606c38]" /> Objetivos Mensais</h3>
+                                <InputGroup label="Salário Líquido (Mês)" value={income} setValue={setIncome} icon={Icons.DollarSign} prefix="R$" tooltip="Valor livre que você deseja retirar (Pró-labore)." />
+                                <div className="mt-4">
+                                    <InputGroup label="Custos Fixos (Mês)" value={fixedCost} setValue={setFixedCost} icon={Icons.Briefcase} prefix="R$" tooltip="Aluguel, software, contador, luz..." optional />
+                                </div>
+                                <div className="mt-4">
+                                    <InputGroup label="Deslocamento Mensal" value={travelCost} setValue={setTravelCost} icon={Icons.Truck} prefix="R$" tooltip="Combustível, transporte ou custos de viagem estimados." optional />
+                                </div>
+                            </div>
+
+                            <div className="bg-white p-6 rounded-2xl border border-[#dad7cd] shadow-sm">
+                                <div className="flex justify-between items-center mb-4">
+                                    <h3 className="font-bold text-[#283618] flex items-center gap-2 text-lg"><Icons.TrendingUp className="text-[#606c38]" /> Refinamento Profissional</h3>
+                                    <button onClick={() => setAdvancedMode(!advancedMode)} className={`text-[10px] font-bold px-3 py-1.5 rounded-full transition-colors ${advancedMode ? 'bg-[#3a5a40] text-white' : 'bg-[#f1f3f0] text-[#606c38]'}`}>
+                                        {advancedMode ? 'Ativado' : 'Ativar Opções'}
+                                    </button>
+                                </div>
+                                {advancedMode ? (
+                                    <div className="space-y-4 animate-fadeIn">
+                                        <div className="grid grid-cols-2 gap-4">
+                                            <InputGroup label="Produtividade (%)" value={productivity} setValue={setProductivity} tooltip="Quanto do seu tempo é realmente faturável? (Padrão: 80%)" />
+                                            <InputGroup label="Margem Empresa (%)" value={profitMargin} setValue={setProfitMargin} tooltip="Lucro para o caixa da empresa, além do seu salário." />
+                                        </div>
+                                        <p className="text-xs text-stone-500 bg-[#f9f9f7] p-2 rounded border border-[#dad7cd]">Ajustar a produtividade aumenta o valor da hora para compensar momentos ociosos ou administrativos.</p>
+                                    </div>
+                                ) : (
+                                    <p className="text-xs text-stone-500">Ative para definir margem de lucro da empresa e taxa de improdutividade (tempo não faturável).</p>
+                                )}
+                            </div>
+                            
+                            <div className="bg-white p-6 rounded-2xl border border-[#dad7cd] shadow-sm">
+                                <h3 className="font-bold text-[#283618] mb-4 flex items-center gap-2 text-lg"><Icons.Clock className="text-[#606c38]" /> Jornada & Impostos</h3>
+                                <div className="grid grid-cols-2 gap-4 mb-4">
+                                    <InputGroup label="Horas/Dia" value={hoursDay} setValue={setHoursDay} tooltip="Horas de trabalho disponíveis." />
+                                    <InputGroup label="Dias/Mês" value={daysMonth} setValue={setDaysMonth} tooltip="Dias úteis trabalhados." />
+                                </div>
+                                
+                                <div className={!taxEnabled ? "opacity-60" : ""}>
+                                    <div className="flex justify-between items-center mb-2">
+                                        <label className="text-sm font-bold text-[#283618] flex items-center gap-2">
+                                            <Icons.Percent size={14} /> Impostos (%)
+                                        </label>
+                                        <button onClick={() => setTaxEnabled(!taxEnabled)} className={`w-10 h-6 rounded-full p-1 transition-colors duration-200 ${taxEnabled ? 'bg-[#3a5a40]' : 'bg-[#dad7cd]'} flex items-center`}>
+                                            <div className={`w-4 h-4 bg-white rounded-full shadow-sm transform transition-transform duration-200 ${taxEnabled ? 'translate-x-4' : 'translate-x-0'}`} />
+                                        </button>
+                                    </div>
+
+                                    {taxEnabled && (
+                                        <div className="bg-[#f1f3f0] p-3 rounded-xl border border-[#dad7cd] mb-3">
+                                            <div className="flex gap-2 mb-3">
+                                                <button onClick={() => handleTaxModeChange('auto')} className={`flex-1 text-xs font-bold py-2 rounded-lg border transition ${taxMode === 'auto' ? 'bg-white border-[#606c38] text-[#3a5a40]' : 'border-transparent text-stone-400'}`}>Tabela CNPJ</button>
+                                                <button onClick={() => handleTaxModeChange('manual')} className={`flex-1 text-xs font-bold py-2 rounded-lg border transition ${taxMode === 'manual' ? 'bg-white border-[#606c38] text-[#3a5a40]' : 'border-transparent text-stone-400'}`}>Manual %</button>
+                                            </div>
+                                            {taxMode === 'auto' && (
+                                                <select value={regime} onChange={handleRegimeChange} className="w-full p-2 bg-white border border-[#dad7cd] rounded-lg text-sm font-medium outline-none text-[#283618]">
+                                                    <option value="mei">MEI (DAS Fixo)</option>
+                                                    <option value="simples3">Simples III (6.0%) - Geral</option>
+                                                    <option value="simples4">Simples IV (4.5%) - Obras/Adv</option>
+                                                    <option value="simples5">Simples V (15.5%) - Intelectual</option>
+                                                    <option value="presumido">Lucro Presumido (~16.33%)</option>
+                                                </select>
+                                            )}
+                                        </div>
+                                    )}
+
+                                    <div className="relative group">
+                                        <input type="number" value={taxes} disabled={!taxEnabled || taxMode === 'auto'} onFocus={(e) => e.target.select()} onChange={(e) => { const val = e.target.value; setTaxes(val === "" ? "" : Number(val)); }} className={`w-full p-3 pr-10 bg-white border border-[#dad7cd] rounded-lg focus:ring-2 focus:ring-[#606c38] focus:border-[#606c38] outline-none text-[#283618] font-bold transition-all shadow-sm group-hover:border-[#a3b18a] ${!taxEnabled || taxMode === 'auto' ? 'bg-gray-50' : ''}`} />
+                                        <span className="absolute right-4 top-1/2 -translate-y-1/2 text-[#606c38] font-bold text-sm">%</span>
+                                    </div>
+                                    {isMeiAuto && <div className="mt-2 text-xs text-[#3a5a40] bg-[#e9edc9] p-2 rounded-lg flex items-start gap-2 border border-[#cbd5c0]"><div className="mt-0.5"><Icons.Info size={14} /></div><span><strong>Taxa Fixa:</strong> O DAS (aprox. {formatCurrency(DAS_MEI_VAL)}) é somado ao custo mensal.</span></div>}
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="sticky top-24 h-fit">
+                            <div className="bg-[#1a261a] text-[#dad7cd] p-8 rounded-3xl text-center shadow-2xl border border-[#2f3e2f] relative overflow-hidden">
+                                <span className="text-[#a3b18a] font-bold text-xs uppercase tracking-widest block mb-2">{getDisplayLabel()}</span>
+                                <span className={`font-serif font-bold text-[#e9edc9] block mb-6 tracking-tighter ${getDynamicFontSize(getDisplayValue())}`}>{formatCurrency(getDisplayValue())}</span>
+                                
+                                <div className="flex bg-[#283618] p-1 rounded-xl mb-6 border border-[#3a5a40]">
+                                    {['hour', 'day', 'week', 'month'].map((mode) => (
+                                        <button key={mode} onClick={() => setViewMode(mode)} className={`flex-1 py-1.5 text-xs font-bold rounded-lg transition-all ${viewMode === mode ? 'bg-[#e9edc9] text-[#283618]' : 'text-[#a3b18a] hover:text-[#e9edc9]'}`}>{mode === 'hour' && 'Hora'}{mode === 'day' && 'Dia'}{mode === 'week' && 'Semana'}{mode === 'month' && 'Mês'}</button>
+                                    ))}
+                                </div>
+                                <div className="w-full h-px bg-[#3a5a40] mb-6"></div>
+                                <div className="grid grid-cols-2 gap-4 w-full">
+                                    <div className="bg-[#283618] p-4 rounded-xl border border-[#3a5a40]">
+                                        <span className="text-xs text-[#a3b18a] uppercase block mb-1">Faturamento Meta</span>
+                                        <span className="text-xl font-bold text-white">{formatCurrency(revenueNeeded)}</span>
+                                    </div>
+                                    <div className="bg-[#283618] p-4 rounded-xl border border-[#3a5a40]">
+                                        <span className="text-xs text-[#a3b18a] uppercase block mb-1">Horas Úteis/Mês</span>
+                                        <span className="text-xl font-bold text-white">{Math.round(totalHoursEffective)}h</span>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <QuickGuide steps={[
+                                "Insira quanto quer ganhar limpo (salário) e seus custos fixos.",
+                                "Defina sua jornada de trabalho real.",
+                                "Ative o 'Refinamento Profissional' se quiser considerar tempo improdutivo (recomendado 70-80%).",
+                                "O valor final já inclui os impostos (nota fiscal)."
+                            ]} />
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // 2. CALCULADORA DE PRODUTOS
+        const ProductPricingCalc = ({ onBack }) => {
+            const [cost, setCost] = useState(50);
+            const [expenses, setExpenses] = useState(0);
+            const [opsCost, setOpsCost] = useState(15); 
+            const [cardFee, setCardFee] = useState(3.5);
+            const [margin, setMargin] = useState(20);
+            const [productName, setProductName] = useState("");
+            
+            const [salesQty, setSalesQty] = useState(1);
+            const [savedItems, setSavedItems] = useState(() => {
+                try { return JSON.parse(localStorage.getItem('planilhei_saved_products') || '[]'); } catch { return []; }
+            });
+
+            const [taxType, setTaxType] = useState('auto');
+            const [regime, setRegime] = useState('simples1');
+            const [manualTax, setManualTax] = useState(4);
+            const [isExempt, setIsExempt] = useState(false);
+
+            const [showWholesale, setShowWholesale] = useState(false);
+            const [showOpsCalc, setShowOpsCalc] = useState(false);
+            
+            const [wsTotal, setWsTotal] = useState(0);
+            const [wsQty, setWsQty] = useState(0);
+            const [wsFreight, setWsFreight] = useState(0);
+            
+            const [opFixed, setOpFixed] = useState(0);
+            const [opPayroll, setOpPayroll] = useState(0);
+            const [opRevenue, setOpRevenue] = useState(0);
+
+            const taxTable = { 'simples1': 4.0, 'simples2': 7.3, 'presumido': 5.93 };
+            const activeTax = isExempt ? 0 : (taxType === 'auto' ? taxTable[regime] : manualTax);
+            const totalRates = activeTax + cardFee + margin + opsCost;
+            const isValid = totalRates < 100;
+            const finalPrice = isValid ? (cost + expenses) / (1 - (totalRates / 100)) : 0;
+            
+            const profitValue = finalPrice * (margin / 100);
+            const totalProfit = profitValue * salesQty;
+
+            const variableCostsPerUnit = cost + expenses + (finalPrice * ((activeTax + cardFee) / 100));
+            const contributionMargin = finalPrice - variableCostsPerUnit;
+            const totalFixedCosts = opFixed + opPayroll;
+            const breakEvenUnits = (totalFixedCosts > 0 && contributionMargin > 0) ? Math.ceil(totalFixedCosts / contributionMargin) : 0;
+
+            const applyWholesale = () => {
+                if (wsQty > 0) {
+                    const unitCost = (wsTotal + wsFreight) / wsQty;
+                    setCost(parseFloat(unitCost.toFixed(2)));
+                    setShowWholesale(false);
+                }
+            };
+
+            const applyOpsCalc = () => {
+                if (opRevenue > 0) {
+                    const rate = ((opFixed + opPayroll) / opRevenue) * 100;
+                    setOpsCost(parseFloat(rate.toFixed(2)));
+                    setShowOpsCalc(false);
+                }
+            };
+
+            const saveCalculation = () => {
+                const newItem = {
+                    id: Date.now(),
+                    name: productName || `Produto sem nome`,
+                    price: finalPrice,
+                    profit: profitValue,
+                    date: new Date().toLocaleDateString()
+                };
+                const updated = [newItem, ...savedItems];
+                setSavedItems(updated);
+                localStorage.setItem('planilhei_saved_products', JSON.stringify(updated));
+                setProductName("");
+            };
+
+            const deleteItem = (id) => {
+                const updated = savedItems.filter(i => i.id !== id);
+                setSavedItems(updated);
+                localStorage.setItem('planilhei_saved_products', JSON.stringify(updated));
+            };
+
+            return (
+                <div className="max-w-6xl mx-auto animate-fadeIn">
+                    <div className="flex items-center mb-6">
+                        <button onClick={onBack} className="flex items-center text-[#606c38] font-bold hover:underline gap-2 bg-white px-4 py-2 rounded-full shadow-sm w-fit mr-4 active:scale-95 transition-transform">
+                            <Icons.ArrowLeft size={18} /> Voltar
+                        </button>
+                    </div>
+                    <h2 className="text-3xl font-serif font-bold text-[#283618] mb-6">Precificação de Produtos Avançada</h2>
+
+                    <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
+                        <div className="space-y-6">
+                            <div className="bg-white p-6 rounded-2xl border border-[#dad7cd] shadow-sm relative overflow-hidden">
+                                <h3 className="font-bold text-[#283618] mb-4 flex items-center gap-2 text-lg"><Icons.Package className="text-[#606c38]" /> Custos Unitários</h3>
+                                <button onClick={() => setShowWholesale(!showWholesale)} className="text-xs font-bold text-[#606c38] bg-[#f1f3f0] px-3 py-1.5 rounded-lg mb-4 flex items-center gap-2 w-full hover:bg-[#e9edc9] transition-colors">
+                                    <Icons.Truck size={14} /> {showWholesale ? "Fechar Calculadora Atacado" : "Calcular Custo de Atacado"}
+                                </button>
+                                {showWholesale && (
+                                    <div className="bg-[#f4f5f4] p-4 rounded-xl border border-dashed border-[#a3b18a] mb-4 space-y-3 animate-fadeIn">
+                                        <InputGroup label="Custo Total Lote (R$)" value={wsTotal} setValue={setWsTotal} prefix="R$" />
+                                        <InputGroup label="Quantidade Itens" value={wsQty} setValue={setWsQty} />
+                                        <InputGroup label="Frete Total (R$)" value={wsFreight} setValue={setWsFreight} prefix="R$" />
+                                        <button onClick={applyWholesale} className="w-full bg-[#3a5a40] text-white font-bold text-xs py-2 rounded-lg hover:bg-[#283618] transition-colors">Aplicar Custo Unitário</button>
+                                    </div>
+                                )}
+                                <InputGroup label="Preço de Custo (R$)" value={cost} setValue={setCost} icon={Icons.DollarSign} prefix="R$" />
+                                <div className="mt-4">
+                                    <InputGroup label="Frete/Extras (R$)" value={expenses} setValue={setExpenses} icon={Icons.Tags} prefix="R$" optional />
+                                </div>
+                            </div>
+
+                            <div className="bg-white p-6 rounded-2xl border border-[#dad7cd] shadow-sm">
+                                <h3 className="font-bold text-[#283618] mb-4 flex items-center gap-2 text-lg"><Icons.Percent className="text-[#606c38]" /> Estrutura de Taxas</h3>
+                                <button onClick={() => setShowOpsCalc(!showOpsCalc)} className="text-xs font-bold text-[#606c38] bg-[#f1f3f0] px-3 py-1.5 rounded-lg mb-4 flex items-center gap-2 w-full hover:bg-[#e9edc9] transition-colors">
+                                    <Icons.Users size={14} /> {showOpsCalc ? "Fechar Rateio Custos" : "Calcular Rateio Operacional"}
+                                </button>
+                                {showOpsCalc && (
+                                    <div className="bg-[#f4f5f4] p-4 rounded-xl border border-dashed border-[#a3b18a] mb-4 space-y-3 animate-fadeIn">
+                                        <p className="text-[10px] text-stone-500 mb-2">Preencha para calcular a taxa ou descobrir o Ponto de Equilíbrio.</p>
+                                        <InputGroup label="Custos Fixos Totais (Mês)" value={opFixed} setValue={setOpFixed} prefix="R$" tooltip="Aluguel, luz, água, internet, etc." />
+                                        <InputGroup label="Folha Pagamento (Mês)" value={opPayroll} setValue={setOpPayroll} prefix="R$" tooltip="Salários + encargos." />
+                                        <InputGroup label="Faturamento Médio (Mês)" value={opRevenue} setValue={setOpRevenue} prefix="R$" />
+                                        <button onClick={applyOpsCalc} className="w-full bg-[#3a5a40] text-white font-bold text-xs py-2 rounded-lg hover:bg-[#283618] transition-colors">Aplicar Taxa (%)</button>
+                                    </div>
+                                )}
+                                <div className="grid grid-cols-2 gap-4 mb-4">
+                                    <InputGroup label="Custo Op. (%)" value={opsCost} setValue={setOpsCost} />
+                                    <InputGroup label="Maquininha (%)" value={cardFee} setValue={setCardFee} />
+                                </div>
+                                <div className="pt-4 border-t border-dashed border-[#dad7cd] space-y-4">
+                                    <div className="flex justify-between items-center">
+                                        <label className="text-sm font-bold text-[#283618]">Impostos</label>
+                                        <button onClick={() => setIsExempt(!isExempt)} className={`text-[10px] font-bold px-2 py-1 rounded full transition ${isExempt ? 'bg-[#3a5a40] text-white' : 'bg-stone-200 text-stone-500'}`}>{isExempt ? 'Isento' : 'Tributado'}</button>
+                                    </div>
+                                    {!isExempt && (
+                                        <div className="bg-[#f1f3f0] p-3 rounded-xl">
+                                            <div className="flex gap-1 mb-2">
+                                                <button onClick={() => setTaxType('auto')} className={`flex-1 text-[10px] font-bold py-1.5 rounded border ${taxType === 'auto' ? 'bg-white border-[#606c38]' : 'border-transparent'}`}>Auto</button>
+                                                <button onClick={() => setTaxType('manual')} className={`flex-1 text-[10px] font-bold py-1.5 rounded border ${taxType === 'manual' ? 'bg-white border-[#606c38]' : 'border-transparent'}`}>Manual</button>
+                                            </div>
+                                            {taxType === 'auto' ? (
+                                                <select value={regime} onChange={(e) => setRegime(e.target.value)} className="w-full p-2 text-xs bg-white border border-[#dad7cd] rounded">
+                                                    <option value="simples1">Simples I (4.0%)</option>
+                                                    <option value="simples2">Simples II (7.3%)</option>
+                                                    <option value="presumido">Presumido (5.93%)</option>
+                                                </select>
+                                            ) : <InputGroup label="%" value={manualTax} setValue={setManualTax} />}
+                                        </div>
+                                    )}
+                                    <div className="relative">
+                                        <InputGroup label="Margem de Lucro (%)" value={margin} setValue={setMargin} icon={Icons.Target} tooltip="Atenção: Margem sobre o preço de VENDA, não sobre o custo (Markup)." />
+                                        <div className="text-[10px] text-stone-500 mt-1 bg-yellow-50 p-2 rounded border border-yellow-200">
+                                            <strong className="text-yellow-700">Dica:</strong> Se você quer 50% de lucro no bolso, não basta multiplicar o custo por 1.5. A calculadora usa a margem correta para garantir que 50% do preço final seja seu.
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="space-y-6 lg:col-span-1">
+                             <div className="sticky top-24">
+                                <div className="bg-[#1a261a] text-[#dad7cd] p-8 rounded-3xl text-center shadow-2xl border border-[#2f3e2f] relative overflow-hidden">
+                                    <div className="absolute top-0 right-0 w-32 h-32 bg-[#3a5a40] rounded-full mix-blend-overlay opacity-30 blur-2xl"></div>
+                                    <span className="text-[#a3b18a] font-bold text-xs uppercase tracking-widest mb-4 block">Preço de Venda</span>
+                                    {isValid ? (
+                                        <React.Fragment>
+                                            <span className={`font-serif font-bold text-[#e9edc9] mb-2 tracking-tighter block ${getDynamicFontSize(finalPrice)}`}>{formatCurrency(finalPrice)}</span>
+                                            <div className="bg-[#283618] rounded-xl p-4 flex justify-between items-center border border-[#3a5a40] mb-6">
+                                                <span className="text-sm font-medium text-[#e9edc9]">Lucro Unitário</span>
+                                                <span className="font-bold text-[#e9edc9] text-lg">{formatCurrency(profitValue)}</span>
+                                            </div>
+                                            {breakEvenUnits > 0 && (
+                                                <div className="bg-[#3a5a40]/30 p-3 rounded-xl border border-[#3a5a40] mb-6 text-left">
+                                                    <label className="text-[10px] text-[#e9edc9] uppercase font-bold mb-1 block flex items-center gap-1"><Icons.Target size={12}/> Ponto de Equilíbrio</label>
+                                                    <p className="text-xs text-[#a3b18a] leading-tight">
+                                                        Você precisa vender <strong className="text-white">{breakEvenUnits} unidades</strong> deste produto para pagar os custos fixos informados ({formatCurrency(totalFixedCosts)}).
+                                                    </p>
+                                                </div>
+                                            )}
+                                            <div className="flex gap-2">
+                                                <input type="text" placeholder="Nome do Produto (Opcional)" value={productName} onChange={(e) => setProductName(e.target.value)} className="flex-1 p-2 bg-[#283618] border border-[#3a5a40] rounded-lg text-white text-xs placeholder-white/30" />
+                                                <button onClick={saveCalculation} className="bg-[#e9edc9] text-[#283618] p-2 rounded-lg hover:bg-white transition-colors"><Icons.Save size={18} /></button>
+                                            </div>
+                                        </React.Fragment>
+                                    ) : (
+                                        <div className="text-red-400 font-bold flex flex-col items-center py-10"><Icons.AlertCircle size={48} className="mb-2" /><span>Erro: Taxas > 100%</span></div>
+                                    )}
+                                </div>
+                                <QuickGuide steps={[
+                                    "Comece pelo custo do produto. Use a ferramenta de Atacado se precisar.",
+                                    "Ajuste os custos operacionais (fixos) para saber sua % de gasto.",
+                                    "Defina a margem desejada. Lembre-se: 20% aqui é lucro real sobre a venda.",
+                                    "Preencha custos fixos no 'Rateio Operacional' para ver o Ponto de Equilíbrio."
+                                ]} />
+                            </div>
+                        </div>
+
+                        <div className="lg:col-span-3">
+                             {savedItems.length > 0 && (
+                                <div className="bg-white p-6 rounded-2xl border border-[#dad7cd] shadow-sm">
+                                    <h3 className="font-bold text-[#283618] mb-4 text-lg">Histórico de Cálculos</h3>
+                                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                                        {savedItems.map((item) => (
+                                            <div key={item.id} className="bg-[#f9f9f7] p-4 rounded-xl border border-[#dad7cd] flex justify-between items-start group">
+                                                <div>
+                                                    <strong className="text-[#283618] block text-sm">{item.name}</strong>
+                                                    <span className="text-[10px] text-stone-500 block mb-2">{item.date}</span>
+                                                    <div className="text-xs">
+                                                        <span className="text-stone-600">Preço: </span><span className="font-bold text-[#283618]">{formatCurrency(item.price)}</span>
+                                                        <span className="mx-2 text-[#dad7cd]">|</span>
+                                                        <span className="text-stone-600">Lucro: </span><span className="font-bold text-[#606c38]">{formatCurrency(item.profit)}</span>
+                                                    </div>
+                                                </div>
+                                                <button onClick={() => deleteItem(item.id)} className="text-stone-400 hover:text-red-400 transition-colors opacity-0 group-hover:opacity-100"><Icons.Trash size={16} /></button>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                             )}
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // 3. CALCULADORA DE JUROS COMPOSTOS
+        const CompoundInterestCalc = ({ onBack }) => {
+            const [principal, setPrincipal] = useState(1000);
+            const [monthly, setMonthly] = useState(200);
+            const [rate, setRate] = useState(10);
+            const [years, setYears] = useState(10);
+            const [advancedMode, setAdvancedMode] = useState(false);
+            const [inflation, setInflation] = useState(0);
+            const [taxRate, setTaxRate] = useState(0);
+
+            const safePrincipal = Number(principal) || 0;
+            const safeMonthly = Number(monthly) || 0;
+            const safeRate = Number(rate) || 0;
+            const safeYears = Number(years) || 0;
+            const safeInflation = advancedMode ? (Number(inflation) || 0) : 0;
+            const safeTaxRate = advancedMode ? (Number(taxRate) || 0) : 0;
+
+            const realRateAnnual = ((1 + safeRate/100) / (1 + safeInflation/100)) - 1;
+            const monthlyRate = Math.pow(1 + realRateAnnual, 1/12) - 1;
+            const months = safeYears * 12;
+
+            let futureValue = safePrincipal * Math.pow(1 + monthlyRate, months) + 
+                             (safeMonthly * (Math.pow(1 + monthlyRate, months) - 1)) / monthlyRate;
+            
+            if (monthlyRate === 0) {
+                futureValue = safePrincipal + (safeMonthly * months);
+            }
+
+            const totalInvested = safePrincipal + (safeMonthly * months);
+            const grossInterest = futureValue - totalInvested;
+            const taxAmount = grossInterest * (safeTaxRate / 100);
+            const netAmount = futureValue - taxAmount;
+
+            const chartData = useMemo(() => {
+                const data = [];
+                const steps = Math.min(months, 50); 
+                const stepSize = months / steps;
+                
+                for(let i=0; i<=steps; i++) {
+                    const currentMonth = i * stepSize;
+                    let curAmount;
+                    if (monthlyRate === 0) {
+                        curAmount = safePrincipal + (safeMonthly * currentMonth);
+                    } else {
+                        curAmount = safePrincipal * Math.pow(1 + monthlyRate, currentMonth) + 
+                                   (safeMonthly * (Math.pow(1 + monthlyRate, months) - 1)) / monthlyRate;
+                    }
+                    const curInvested = safePrincipal + (safeMonthly * currentMonth);
+                    const curProfit = curAmount - curInvested;
+                    const curNet = curAmount - (curProfit * (safeTaxRate/100));
+                    data.push({ invested: curInvested, balance: curNet });
+                }
+                return data;
+            }, [safePrincipal, safeMonthly, monthlyRate, months, safeTaxRate]);
+
+            return (
+                <div className="max-w-5xl mx-auto animate-fadeIn">
+                    <div className="flex items-center mb-6">
+                        <button onClick={onBack} className="flex items-center text-[#606c38] font-bold hover:underline gap-2 bg-white px-4 py-2 rounded-full shadow-sm w-fit mr-4 active:scale-95 transition-transform">
+                            <Icons.ArrowLeft size={18} /> Voltar
+                        </button>
+                    </div>
+                    <h2 className="text-3xl font-serif font-bold text-[#283618] mb-6">Simulador de Juros Compostos</h2>
+
+                    <div className="grid md:grid-cols-2 gap-8 mb-8">
+                        <div className="space-y-6">
+                            <div className="bg-white p-6 rounded-2xl border border-[#dad7cd] shadow-sm">
+                                <h3 className="font-bold text-[#283618] mb-4 flex items-center gap-2 text-lg"><Icons.TrendingUp className="text-[#606c38]" /> Parâmetros</h3>
+                                <InputGroup label="Valor Inicial (R$)" value={principal} setValue={setPrincipal} icon={Icons.DollarSign} prefix="R$" tooltip="Valor já guardado." />
+                                <div className="mt-4">
+                                    <InputGroup label="Aporte Mensal (R$)" value={monthly} setValue={setMonthly} icon={Icons.DollarSign} prefix="R$" tooltip="Valor investido por mês." />
+                                </div>
+                            </div>
+                            <div className="bg-white p-6 rounded-2xl border border-[#dad7cd] shadow-sm">
+                                <h3 className="font-bold text-[#283618] mb-4 flex items-center gap-2 text-lg"><Icons.Clock className="text-[#606c38]" /> Tempo & Rentabilidade</h3>
+                                <div className="grid grid-cols-2 gap-4">
+                                    <InputGroup label="Taxa Anual (%)" value={rate} setValue={setRate} icon={Icons.Percent} tooltip="Rentabilidade média anual." />
+                                    <InputGroup label="Tempo (Anos)" value={years} setValue={setYears} tooltip="Anos rendendo." />
+                                </div>
+                            </div>
+                            <div className="bg-white p-6 rounded-2xl border border-[#dad7cd] shadow-sm">
+                                <div className="flex justify-between items-center mb-4">
+                                    <h3 className="font-bold text-[#283618] flex items-center gap-2 text-lg"><Icons.AlertCircle className="text-[#606c38]" /> Ganho Real</h3>
+                                    <button onClick={() => setAdvancedMode(!advancedMode)} className={`text-[10px] font-bold px-3 py-1.5 rounded-full transition-colors ${advancedMode ? 'bg-[#3a5a40] text-white' : 'bg-[#f1f3f0] text-[#606c38]'}`}>
+                                        {advancedMode ? 'Ativado' : 'Ativar Opções'}
+                                    </button>
+                                </div>
+                                {advancedMode ? (
+                                    <div className="grid grid-cols-2 gap-4 animate-fadeIn">
+                                        <InputGroup label="Inflação Anual (%)" value={inflation} setValue={setInflation} tooltip="Desconta a inflação para mostrar o poder de compra real." />
+                                        <InputGroup label="Imposto Renda (%)" value={taxRate} setValue={setTaxRate} tooltip="Desconto sobre o LUCRO apenas." />
+                                    </div>
+                                ) : (
+                                    <p className="text-xs text-stone-500">Ative para simular desconto de Inflação e Imposto de Renda.</p>
+                                )}
+                            </div>
+                            <QuickGuide steps={[
+                                "Use a taxa anual (ex: 10% do Tesouro Selic).",
+                                "O cálculo usa juros compostos reais (taxa equivalente mensal).",
+                                "Ative 'Ganho Real' para ver quanto seu dinheiro valerá descontando a inflação.",
+                                "Aporte mensal considera depósitos feitos no final de cada mês."
+                            ]} />
+                        </div>
+                        <div className="sticky top-24 h-fit">
+                            <div className="bg-[#1a261a] text-[#dad7cd] p-8 rounded-3xl text-center shadow-2xl border border-[#2f3e2f] relative overflow-hidden h-[450px]">
+                                <div className="absolute top-0 right-0 w-32 h-32 bg-[#3a5a40] rounded-full mix-blend-overlay opacity-30 blur-2xl"></div>
+                                <div className="flex justify-between items-center mb-4 text-left">
+                                    <div>
+                                        <span className="text-[#a3b18a] font-bold text-xs uppercase tracking-widest block mb-2">{advancedMode ? "Valor Líquido Real" : "Valor Acumulado"}</span>
+                                        <span className={`font-serif font-bold text-[#e9edc9] block tracking-tighter ${getDynamicFontSize(netAmount, 'text-3xl')}`}>{formatCurrency(netAmount)}</span>
+                                    </div>
+                                    <div className="text-right text-xs opacity-80">
+                                        <div>Investido: <span className="text-white font-bold">{formatCurrency(totalInvested)}</span></div>
+                                        <div className="text-[#e9edc9]">Lucro Líq: <span className="font-bold">{formatCurrency(netAmount - totalInvested)}</span></div>
+                                    </div>
+                                </div>
+                                <div className="absolute bottom-0 left-0 w-full px-4 pb-8">
+                                    <SimpleLineChart data={chartData} />
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // 4. CUSTO DE FUNCIONÁRIO
+        const EmployeeCostCalc = ({ onBack }) => {
+            const [salary, setSalary] = useState(2000);
+            const [benefits, setBenefits] = useState(400);
+            const [regime, setRegime] = useState('simples'); 
+
+            const safeSalary = Number(salary) || 0;
+            const safeBenefits = Number(benefits) || 0;
+
+            // Encargos
+            const fgts = safeSalary * 0.08;
+            const vacationProvision = (safeSalary / 3) / 12 + (safeSalary / 12); // Férias + 1/3
+            const thirteenthProvision = safeSalary / 12;
+            const inssPatronal = regime === 'other' ? safeSalary * 0.20 : 0; // 20% se não for simples (simplificado)
+
+            const totalCost = safeSalary + safeBenefits + fgts + vacationProvision + thirteenthProvision + inssPatronal;
+            const multiplier = safeSalary > 0 ? totalCost / safeSalary : 0;
+
+            return (
+                <div className="max-w-5xl mx-auto animate-fadeIn">
+                    <div className="flex items-center mb-6">
+                        <button onClick={onBack} className="flex items-center text-[#606c38] font-bold hover:underline gap-2 bg-white px-4 py-2 rounded-full shadow-sm w-fit mr-4 active:scale-95 transition-transform">
+                            <Icons.ArrowLeft size={18} /> Voltar
+                        </button>
+                    </div>
+                    <h2 className="text-3xl font-serif font-bold text-[#283618] mb-6">Custo de Funcionário (CLT)</h2>
+
+                    <div className="grid md:grid-cols-2 gap-8">
+                        <div className="space-y-6">
+                            <div className="bg-white p-6 rounded-2xl border border-[#dad7cd] shadow-sm">
+                                <h3 className="font-bold text-[#283618] mb-4 flex items-center gap-2 text-lg"><Icons.UserPlus className="text-[#606c38]" /> Dados da Contratação</h3>
+                                <InputGroup label="Salário Bruto (R$)" value={salary} setValue={setSalary} icon={Icons.DollarSign} prefix="R$" tooltip="Valor registrado na carteira." />
+                                <div className="mt-4">
+                                    <InputGroup label="Benefícios Mensais (R$)" value={benefits} setValue={setBenefits} icon={Icons.Gift} prefix="R$" tooltip="VT, VR, Plano de Saúde, etc." optional />
+                                </div>
+                                <div className="mt-4">
+                                    <label className="text-sm font-bold text-[#283618] mb-2 block">Regime Tributário da Empresa</label>
+                                    <select value={regime} onChange={(e) => setRegime(e.target.value)} className="w-full p-3 bg-white border border-[#dad7cd] rounded-lg font-bold text-[#283618]">
+                                        <option value="simples">Simples Nacional</option>
+                                        <option value="other">Lucro Presumido / Real</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="sticky top-24 h-fit">
+                            <div className="bg-[#1a261a] text-[#dad7cd] p-8 rounded-3xl text-center shadow-2xl border border-[#2f3e2f] relative overflow-hidden">
+                                <span className="text-[#a3b18a] font-bold text-xs uppercase tracking-widest block mb-2">Custo Total Mensal</span>
+                                <span className={`font-serif font-bold text-[#e9edc9] block mb-6 tracking-tighter ${getDynamicFontSize(totalCost)}`}>{formatCurrency(totalCost)}</span>
+                                
+                                <div className="bg-[#283618] p-4 rounded-xl border border-[#3a5a40] mb-6">
+                                    <div className="flex justify-between text-sm mb-2">
+                                        <span>Salário + Benefícios</span>
+                                        <span className="font-bold text-white">{formatCurrency(safeSalary + safeBenefits)}</span>
+                                    </div>
+                                    <div className="flex justify-between text-sm mb-2">
+                                        <span>Provisões (Férias/13º)</span>
+                                        <span className="font-bold text-[#e9edc9]">{formatCurrency(vacationProvision + thirteenthProvision)}</span>
+                                    </div>
+                                    <div className="flex justify-between text-sm">
+                                        <span>Impostos (FGTS/INSS)</span>
+                                        <span className="font-bold text-[#e9edc9]">{formatCurrency(fgts + inssPatronal)}</span>
+                                    </div>
+                                </div>
+                                <div className="text-center text-xs text-[#a3b18a]">
+                                    O custo é <strong>{multiplier.toFixed(2)}x</strong> o salário bruto.
+                                </div>
+                            </div>
+                            <QuickGuide steps={[
+                                "Insira o salário de carteira e somatória de benefícios.",
+                                "Escolha o regime. Lucro Presumido paga +20% de INSS patronal.",
+                                "O cálculo inclui provisões mensais de Férias e 13º para você reservar o dinheiro.",
+                            ]} />
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // 5. COMPARATIVO CLT vs PJ
+        const CltPjCompareCalc = ({ onBack }) => {
+            const [cltGross, setCltGross] = useState(5000);
+            const [cltBenefits, setCltBenefits] = useState(800);
+            const [pjGross, setPjGross] = useState(8000);
+            const [pjTaxRate, setPjTaxRate] = useState(6); // Simples Nacional Anexo III aprox
+
+            // CLT Calculation (Simplified 2024/25 Estimates)
+            const getINSS = (val) => {
+                if (val <= 1412) return val * 0.075;
+                if (val <= 2666.68) return val * 0.09 - 21.18;
+                if (val <= 4000.03) return val * 0.12 - 101.18;
+                if (val <= 7786.02) return val * 0.14 - 181.18;
+                return 7786.02 * 0.14 - 181.18; // Teto
+            };
+            const getIRRF = (base) => {
+                if (base <= 2259.20) return 0;
+                if (base <= 2826.65) return base * 0.075 - 169.44;
+                if (base <= 3751.05) return base * 0.15 - 381.44;
+                if (base <= 4664.68) return base * 0.225 - 662.77;
+                return base * 0.275 - 896.00;
+            };
+
+            const inssVal = getINSS(cltGross);
+            const irrfVal = getIRRF(cltGross - inssVal);
+            const cltNet = cltGross - inssVal - irrfVal + Number(cltBenefits);
+            
+            // Add provisions value to CLT (Férias + 1/3 + 13º diluídos) as "hidden value"
+            const cltProvisions = (cltGross / 12) + (cltGross / 3 / 12) + (cltGross / 12); 
+            const cltTotalValue = cltNet + cltProvisions;
+
+            // PJ Calculation
+            const pjTax = pjGross * (pjTaxRate / 100);
+            const pjNet = pjGross - pjTax;
+
+            return (
+                <div className="max-w-5xl mx-auto animate-fadeIn">
+                    <div className="flex items-center mb-6">
+                        <button onClick={onBack} className="flex items-center text-[#606c38] font-bold hover:underline gap-2 bg-white px-4 py-2 rounded-full shadow-sm w-fit mr-4 active:scale-95 transition-transform">
+                            <Icons.ArrowLeft size={18} /> Voltar
+                        </button>
+                    </div>
+                    <h2 className="text-3xl font-serif font-bold text-[#283618] mb-6">Comparativo CLT vs PJ</h2>
+
+                    <div className="grid md:grid-cols-2 gap-8">
+                        <div className="space-y-6">
+                            <div className="bg-white p-6 rounded-2xl border border-[#dad7cd] shadow-sm">
+                                <h3 className="font-bold text-[#283618] mb-4 flex items-center gap-2 text-lg"><Icons.Briefcase className="text-[#606c38]" /> Cenário CLT</h3>
+                                <InputGroup label="Salário Bruto (R$)" value={cltGross} setValue={setCltGross} prefix="R$" />
+                                <div className="mt-4">
+                                    <InputGroup label="Benefícios (R$)" value={cltBenefits} setValue={setCltBenefits} prefix="R$" tooltip="Soma de VR, VA, Plano de Saúde, etc." />
+                                </div>
+                            </div>
+                            <div className="bg-white p-6 rounded-2xl border border-[#dad7cd] shadow-sm">
+                                <h3 className="font-bold text-[#283618] mb-4 flex items-center gap-2 text-lg"><Icons.UserPlus className="text-[#606c38]" /> Cenário PJ</h3>
+                                <InputGroup label="Faturamento Bruto (R$)" value={pjGross} setValue={setPjGross} prefix="R$" />
+                                <div className="mt-4">
+                                    <InputGroup label="Imposto Médio (%)" value={pjTaxRate} setValue={setPjTaxRate} tooltip="Geralmente 6% no Simples Nacional (Anexo III)." />
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="space-y-6">
+                            <div className="bg-[#1a261a] text-[#dad7cd] p-8 rounded-3xl shadow-2xl border border-[#2f3e2f]">
+                                <div className="grid grid-cols-2 gap-4 text-center">
+                                    <div className="p-4 rounded-xl bg-[#283618] border border-[#3a5a40]">
+                                        <span className="text-xs text-[#a3b18a] uppercase tracking-widest block mb-2">CLT (Total)</span>
+                                        <span className="text-2xl font-bold text-white block">{formatCurrency(cltTotalValue)}</span>
+                                        <span className="text-[10px] text-[#a3b18a] block mt-1">Liq: {formatCurrency(cltNet)} + Prov: {formatCurrency(cltProvisions)}</span>
+                                    </div>
+                                    <div className="p-4 rounded-xl bg-[#283618] border border-[#3a5a40]">
+                                        <span className="text-xs text-[#a3b18a] uppercase tracking-widest block mb-2">PJ (Líquido)</span>
+                                        <span className="text-2xl font-bold text-[#e9edc9] block">{formatCurrency(pjNet)}</span>
+                                        <span className="text-[10px] text-[#a3b18a] block mt-1">Impostos: {formatCurrency(pjTax)}</span>
+                                    </div>
+                                </div>
+                                <div className="mt-6 text-center">
+                                    <span className="text-sm text-white font-bold">Veredito: </span>
+                                    {pjNet > cltTotalValue ? (
+                                        <span className="text-[#e9edc9]">PJ compensa mais em <strong>{formatCurrency(pjNet - cltTotalValue)}</strong>/mês.</span>
+                                    ) : (
+                                        <span className="text-[#e9edc9]">CLT compensa mais em <strong>{formatCurrency(cltTotalValue - pjNet)}</strong>/mês.</span>
+                                    )}
+                                    <p className="text-[10px] mt-2 text-stone-400 max-w-xs mx-auto">Nota: O valor CLT considera benefícios + salário líquido + proporcional de férias/13º (como se fosse dinheiro no bolso).</p>
+                                </div>
+                            </div>
+                            <QuickGuide steps={[
+                                "Insira os valores brutos de cada proposta.",
+                                "A calculadora já desconta INSS e IRRF da CLT.",
+                                "O 'Valor Total CLT' soma o líquido + benefícios + a 'fatia' mensal do 13º e férias.",
+                                "Compare sempre o ganho global, não apenas o salário em conta."
+                            ]} />
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // 6. CALCULADORA DE SALÁRIO LÍQUIDO
+        const NetSalaryCalc = ({ onBack }) => {
+            const [gross, setGross] = useState(4000);
+            const [dependents, setDependents] = useState(0);
+            const [discounts, setDiscounts] = useState(0);
+
+            const getINSS = (val) => {
+                if (val <= 1412) return val * 0.075;
+                if (val <= 2666.68) return val * 0.09 - 21.18;
+                if (val <= 4000.03) return val * 0.12 - 101.18;
+                if (val <= 7786.02) return val * 0.14 - 181.18;
+                return 7786.02 * 0.14 - 181.18;
+            };
+
+            const getIRRF = (base) => {
+                const deducaoDependente = dependents * 189.59;
+                const baseCalc = base - deducaoDependente;
+                if (baseCalc <= 2259.20) return 0;
+                if (baseCalc <= 2826.65) return baseCalc * 0.075 - 169.44;
+                if (baseCalc <= 3751.05) return baseCalc * 0.15 - 381.44;
+                if (baseCalc <= 4664.68) return baseCalc * 0.225 - 662.77;
+                return baseCalc * 0.275 - 896.00;
+            };
+
+            const inss = getINSS(gross);
+            const irrf = getIRRF(gross - inss);
+            const net = gross - inss - irrf - discounts;
+
+            return (
+                <div className="max-w-4xl mx-auto animate-fadeIn">
+                    <div className="flex items-center mb-6">
+                        <button onClick={onBack} className="flex items-center text-[#606c38] font-bold hover:underline gap-2 bg-white px-4 py-2 rounded-full shadow-sm w-fit mr-4 active:scale-95 transition-transform">
+                            <Icons.ArrowLeft size={18} /> Voltar
+                        </button>
+                    </div>
+                    <h2 className="text-3xl font-serif font-bold text-[#283618] mb-6">Salário Líquido 2025</h2>
+
+                    <div className="grid md:grid-cols-2 gap-8">
+                        <div className="bg-white p-6 rounded-2xl border border-[#dad7cd] shadow-sm h-fit">
+                            <InputGroup label="Salário Bruto (R$)" value={gross} setValue={setGross} prefix="R$" />
+                            <div className="mt-4 grid grid-cols-2 gap-4">
+                                <InputGroup label="Dependentes" value={dependents} setValue={setDependents} type="number" />
+                                <InputGroup label="Outros Descontos" value={discounts} setValue={setDiscounts} prefix="R$" optional />
+                            </div>
+                        </div>
+
+                        <div className="bg-[#f9f9f7] p-6 rounded-2xl border border-[#dad7cd] relative overflow-hidden">
+                            <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-[#606c38] to-[#a3b18a]"></div>
+                            <h3 className="font-bold text-[#283618] mb-6 text-center uppercase tracking-widest text-xs">Demonstrativo Estimado</h3>
+                            
+                            <div className="space-y-3 mb-6">
+                                <div className="flex justify-between text-stone-600 text-sm">
+                                    <span>(+) Salário Bruto</span>
+                                    <span className="font-bold">{formatCurrency(gross)}</span>
+                                </div>
+                                <div className="flex justify-between text-red-500 text-sm">
+                                    <span>(-) INSS</span>
+                                    <span>{formatCurrency(inss)}</span>
+                                </div>
+                                <div className="flex justify-between text-red-500 text-sm">
+                                    <span>(-) IRRF</span>
+                                    <span>{formatCurrency(irrf)}</span>
+                                </div>
+                                {discounts > 0 && (
+                                    <div className="flex justify-between text-red-500 text-sm">
+                                        <span>(-) Outros</span>
+                                        <span>{formatCurrency(discounts)}</span>
+                                    </div>
+                                )}
+                            </div>
+                            
+                            <div className="pt-6 border-t border-[#dad7cd]">
+                                <div className="flex justify-between items-end">
+                                    <span className="text-[#283618] font-bold text-sm uppercase">Líquido a Receber</span>
+                                    <span className="text-3xl font-bold text-[#3a5a40]">{formatCurrency(net)}</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // 7. À VISTA OU PARCELADO?
+        const DiscountCalc = ({ onBack }) => {
+            const [amount, setAmount] = useState(2000);
+            const [discount, setDiscount] = useState(10);
+            const [installments, setInstallments] = useState(12);
+            const [yieldRate, setYieldRate] = useState(0.8); // 0.8% a.m.
+
+            const cashPrice = amount * (1 - discount/100);
+            const installmentValue = amount / installments;
+            
+            // Simulação de investimento vs parcelamento (didática)
+            let balance = amount; 
+            for (let i = 0; i < installments; i++) {
+                balance = balance * (1 + yieldRate/100); 
+                balance -= installmentValue; 
+            }
+            
+            const finalIfCash = (amount - cashPrice) * Math.pow(1 + yieldRate/100, installments);
+            const finalIfInstallments = balance; 
+
+            const bestOption = finalIfCash > finalIfInstallments ? 'cash' : 'installments';
+            const diff = Math.abs(finalIfCash - finalIfInstallments);
+
+            return (
+                <div className="max-w-4xl mx-auto animate-fadeIn">
+                    <div className="flex items-center mb-6">
+                        <button onClick={onBack} className="flex items-center text-[#606c38] font-bold hover:underline gap-2 bg-white px-4 py-2 rounded-full shadow-sm w-fit mr-4 active:scale-95 transition-transform">
+                            <Icons.ArrowLeft size={18} /> Voltar
+                        </button>
+                    </div>
+                    <h2 className="text-3xl font-serif font-bold text-[#283618] mb-6">À Vista ou Parcelado?</h2>
+
+                    <div className="grid md:grid-cols-2 gap-8">
+                        <div className="space-y-6">
+                            <div className="bg-white p-6 rounded-2xl border border-[#dad7cd] shadow-sm">
+                                <h3 className="font-bold text-[#283618] mb-4 flex items-center gap-2 text-lg"><Icons.CreditCard className="text-[#606c38]" /> Detalhes da Compra</h3>
+                                <InputGroup label="Valor Total (R$)" value={amount} setValue={setAmount} prefix="R$" />
+                                <div className="mt-4 grid grid-cols-2 gap-4">
+                                    <InputGroup label="Desconto à Vista (%)" value={discount} setValue={setDiscount} />
+                                    <InputGroup label="Parcelas" value={installments} setValue={setInstallments} />
+                                </div>
+                                <div className="mt-4">
+                                    <InputGroup label="Rendimento Mensal (%)" value={yieldRate} setValue={setYieldRate} tooltip="Quanto seu dinheiro rende na conta (ex: 0.8%)." />
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="bg-[#1a261a] text-[#dad7cd] p-8 rounded-3xl shadow-2xl border border-[#2f3e2f] flex flex-col justify-center items-center text-center">
+                            <div className="mb-6">
+                                <span className="text-xs text-[#a3b18a] uppercase tracking-widest block mb-2">Melhor Escolha</span>
+                                <strong className="text-3xl text-white block mb-1">
+                                    {bestOption === 'cash' ? "Pagar à Vista" : "Parcelar"}
+                                </strong>
+                                <span className="text-sm text-[#e9edc9] bg-[#3a5a40] px-3 py-1 rounded-full">
+                                    Economia de {formatCurrency(diff)}
+                                </span>
+                            </div>
+                            <p className="text-xs text-stone-400 leading-relaxed max-w-xs">
+                                {bestOption === 'cash' 
+                                    ? `O desconto de ${discount}% é superior ao rendimento que você teria investindo o dinheiro e pagando as parcelas.`
+                                    : `Se você deixar o dinheiro rendendo a ${yieldRate}% a.m. e for pagando as parcelas, você terminará com mais dinheiro.`}
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // 8. RESERVA DE EMERGÊNCIA
+        const EmergencyFundCalc = ({ onBack }) => {
+            const [monthlyExpense, setMonthlyExpense] = useState(3000);
+            const [months, setMonths] = useState(6);
+            const [currentSavings, setCurrentSavings] = useState(0);
+
+            const target = monthlyExpense * months;
+            const progress = Math.min(100, Math.max(0, (currentSavings / target) * 100));
+
+            return (
+                <div className="max-w-4xl mx-auto animate-fadeIn">
+                    <div className="flex items-center mb-6">
+                        <button onClick={onBack} className="flex items-center text-[#606c38] font-bold hover:underline gap-2 bg-white px-4 py-2 rounded-full shadow-sm w-fit mr-4 active:scale-95 transition-transform">
+                            <Icons.ArrowLeft size={18} /> Voltar
+                        </button>
+                    </div>
+                    <h2 className="text-3xl font-serif font-bold text-[#283618] mb-6">Reserva de Emergência</h2>
+
+                    <div className="grid md:grid-cols-2 gap-8">
+                        <div className="space-y-6">
+                            <div className="bg-white p-6 rounded-2xl border border-[#dad7cd] shadow-sm">
+                                <h3 className="font-bold text-[#283618] mb-4 flex items-center gap-2 text-lg"><Icons.Shield className="text-[#606c38]" /> Planejamento</h3>
+                                <InputGroup label="Custo de Vida Mensal (R$)" value={monthlyExpense} setValue={setMonthlyExpense} prefix="R$" />
+                                <div className="mt-4">
+                                    <label className="text-sm font-bold text-[#283618] mb-2 block">Meses de Segurança</label>
+                                    <div className="flex gap-2">
+                                        {[3, 6, 12].map(m => (
+                                            <button key={m} onClick={() => setMonths(m)} className={`flex-1 py-2 rounded-lg font-bold text-sm border transition ${months === m ? 'bg-[#3a5a40] text-white border-[#3a5a40]' : 'bg-white text-[#606c38] border-[#dad7cd]'}`}>
+                                                {m} Meses
+                                            </button>
+                                        ))}
+                                    </div>
+                                    <p className="text-[10px] text-stone-500 mt-2">
+                                        {months === 3 && "Indicado para funcionários públicos ou alta estabilidade."}
+                                        {months === 6 && "Indicado para CLT no setor privado."}
+                                        {months === 12 && "Indicado para autônomos e empreendedores."}
+                                    </p>
+                                </div>
+                                <div className="mt-4">
+                                    <InputGroup label="Quanto já tenho? (Opcional)" value={currentSavings} setValue={setCurrentSavings} prefix="R$" optional />
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="bg-[#1a261a] text-[#dad7cd] p-8 rounded-3xl shadow-2xl border border-[#2f3e2f] flex flex-col justify-center items-center text-center">
+                            <span className="text-xs text-[#a3b18a] uppercase tracking-widest block mb-4">Sua Meta</span>
+                            <span className="text-4xl font-serif font-bold text-white block mb-8">{formatCurrency(target)}</span>
+                            
+                            <div className="w-full bg-[#283618] rounded-full h-4 mb-2 overflow-hidden border border-[#3a5a40]">
+                                <div className="bg-[#e9edc9] h-full transition-all duration-1000" style={{ width: `${progress}%` }}></div>
+                            </div>
+                            <span className="text-xs font-bold text-[#e9edc9]">{progress.toFixed(1)}% Concluído</span>
+                            
+                            {progress >= 100 && (
+                                <div className="mt-6 bg-[#e9edc9] text-[#283618] px-4 py-2 rounded-lg font-bold text-sm flex items-center gap-2 animate-bounce">
+                                    <Icons.CheckCircle2 size={16} /> Parabéns! Meta Atingida!
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+        
+        // --- COMPONENTES DA SEÇÃO GERADORES (NOVOS/COPIADOS) ---
+
+        // BASE PARA TODOS OS GERADORES (COPIADO)
+        const GeneratorBase = ({ title, onBack, children, data, template, setTemplate, logo, setLogo, previewContent }) => {
+            const handleLogoUpload = (e) => {
+                const file = e.target.files[0];
+                if (file) {
+                    const reader = new FileReader();
+                    reader.onloadend = () => setLogo(reader.result);
+                    reader.readAsDataURL(file);
+                }
+            };
+
+            const handlePrint = () => window.print();
+
+            return (
+                <div className="max-w-7xl mx-auto animate-fadeIn">
+                    <div className="flex items-center mb-6 no-print">
+                        <button onClick={onBack} className="flex items-center text-[#606c38] font-bold hover:underline gap-2 bg-white px-4 py-2 rounded-full shadow-sm w-fit mr-4 active:scale-95 transition-transform">
+                            <Icons.ArrowLeft size={18} /> Voltar
+                        </button>
+                        <h2 className="text-2xl font-serif font-bold text-[#283618]">{title}</h2>
+                    </div>
+
+                    <div className="grid lg:grid-cols-12 gap-8">
+                        <div className="lg:col-span-4 space-y-6 no-print">
+                            <div className="bg-white p-6 rounded-2xl border border-[#dad7cd] shadow-sm">
+                                <h3 className="font-bold text-[#283618] mb-4 flex items-center gap-2"><Icons.Layout size={20}/> Personalização</h3>
+                                <div className="mb-6">
+                                    <label className="block text-xs font-bold text-[#606c38] mb-2 uppercase">Logo (Opcional)</label>
+                                    <div className="relative">
+                                        <input type="file" accept="image/*" onChange={handleLogoUpload} className="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
+                                        <div className="flex items-center gap-3 p-3 border border-dashed border-[#a3b18a] rounded-lg hover:bg-[#f1f3f0] transition-colors">
+                                            <div className="bg-[#e9edc9] p-2 rounded text-[#3a5a40]"><Icons.Upload size={16} /></div>
+                                            <span className="text-xs text-stone-600 truncate">{logo ? "Logo carregada (Clique para alterar)" : "Clique para enviar imagem"}</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <label className="block text-xs font-bold text-[#606c38] mb-2 uppercase">Modelo Visual</label>
+                                <div className="grid grid-cols-3 gap-2">
+                                    {['simple', 'formal', 'modern'].map(t => (
+                                        <button key={t} onClick={() => setTemplate(t)} className={`py-2 text-xs font-bold rounded border transition-all ${template === t ? 'bg-[#3a5a40] text-white border-[#3a5a40]' : 'bg-white text-stone-500 border-[#dad7cd]'}`}>
+                                            {t === 'simple' ? 'Simples' : t === 'formal' ? 'Executivo' : 'Moderno'}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                            <div className="bg-white p-6 rounded-2xl border border-[#dad7cd] shadow-sm space-y-4">
+                                <h3 className="font-bold text-[#283618] flex items-center gap-2"><Icons.FileText size={20}/> Dados do Documento</h3>
+                                {children}
+                            </div>
+                            <button onClick={handlePrint} className="w-full bg-[#3a5a40] text-white font-bold py-4 rounded-xl shadow-lg hover:bg-[#283618] active:scale-95 transition-all flex justify-center items-center gap-2">
+                                <Icons.Printer size={20} /> Imprimir / Salvar PDF
+                            </button>
+                        </div>
+
+                        <div className="lg:col-span-8">
+                            <div className="bg-stone-200 p-4 md:p-8 rounded-3xl overflow-auto min-h-[600px] flex items-start justify-center no-print">
+                                {previewContent}
+                            </div>
+                            <div id="printable-content" className="hidden">{previewContent}</div>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // 100. GERADOR DE RECIBO (COPIADO)
+        const ReceiptGenerator = ({ onBack }) => {
+            const [data, setData] = useState({ payer: 'CLIENTE EXEMPLO', payerDoc: '111.222.333-44', payee: 'SUA EMPRESA', payeeDoc: 'XX.XXX.XXX/0001-XX', value: 350.00, description: 'Serviços de consultoria de marketing digital referente ao mês de Outubro/2025', city: 'Sua Cidade', date: new Date().toISOString().split('T')[0] });
+            const [logo, setLogo] = useState(null);
+            const [template, setTemplate] = useState('modern');
+            const handleChange = (field, val) => setData(prev => ({ ...prev, [field]: val }));
+
+            const getTemplateClass = () => {
+                switch(template) {
+                    case 'simple': return "font-mono border-2 border-black";
+                    case 'formal': return "font-serif border border-stone-300 shadow-none";
+                    default: return "font-sans border border-[#dad7cd] rounded-2xl shadow-none";
+                }
+            };
+
+            const Content = (
+                <div className={`bg-white w-full max-w-[800px] p-10 text-black relative ${getTemplateClass()} min-h-[400px]`}>
+                    <div className={`flex justify-between items-start mb-12 ${template === 'modern' ? 'border-b-2 border-[#606c38] pb-6' : 'border-b border-black pb-4'}`}>
+                        <div className="flex items-center gap-4">
+                            {logo && <img src={logo} alt="Logo" className="h-16 object-contain" />}
+                            <div><h1 className="text-3xl font-bold uppercase">Recibo</h1><p className="text-sm opacity-60">#{Math.floor(Math.random() * 10000)}</p></div>
+                        </div>
+                        <div className="text-right"><span className="text-sm block">Valor Total</span><span className="text-3xl font-bold">{formatCurrency(data.value || 0)}</span></div>
+                    </div>
+                    <div className="space-y-6 text-lg leading-relaxed">
+                        <p>Recebi(emos) de <strong className="uppercase">{data.payer || "Nome do Pagador"}</strong> {data.payerDoc && <span className="text-sm ml-2">({data.payerDoc})</span>}, a importância de <strong>{formatCurrency(data.value || 0)}</strong>.</p>
+                        <p>Referente a: <br/><span className={`block p-3 mt-1 ${template === 'modern' ? 'bg-[#f1f3f0] rounded-lg' : 'border border-gray-200'}`}>{data.description || "Descrição..."}</span></p>
+                    </div>
+                    <div className="mt-16"><p>{data.city || "Cidade"}, {data.date ? new Date(data.date).toLocaleDateString('pt-BR') : "Data"}</p><div className="mt-8 border-t border-black w-64 pt-2"><p className="font-bold uppercase">{data.payee || "Nome do Beneficiário"}</p>{data.payeeDoc && <p className="text-sm">{data.payeeDoc}</p>}</div></div>
+                    {template === 'modern' && <div className="absolute bottom-4 right-4 text-[#e9edc9] opacity-50 text-xs font-bold uppercase tracking-widest">Gerado por Planilhei</div>}
+                </div>
+            );
+
+            return <GeneratorBase title="Gerador de Recibo" onBack={onBack} data={data} template={template} setTemplate={setTemplate} logo={logo} setLogo={setLogo} previewContent={Content}>
+                <InputGroup label="Valor (R$)" value={data.value} onChange={v => handleChange('value', v)} prefix="R$" type="number" />
+                <InputGroup label="Pagador" value={data.payer} onChange={v => handleChange('payer', v)} type="text" />
+                <InputGroup label="CPF/CNPJ Pagador" value={data.payerDoc} onChange={v => handleChange('payerDoc', v)} type="text" optional />
+                <InputGroup label="Beneficiário" value={data.payee} onChange={v => handleChange('payee', v)} type="text" />
+                <InputGroup label="CPF/CNPJ Beneficiário" value={data.payeeDoc} onChange={v => handleChange('payeeDoc', v)} type="text" optional />
+                <InputGroup label="Referente a" value={data.description} onChange={v => handleChange('description', v)} type="text" />
+                <div className="grid grid-cols-2 gap-4"><InputGroup label="Cidade" value={data.city} onChange={v => handleChange('city', v)} type="text" /><InputGroup label="Data" value={data.date} onChange={v => handleChange('date', v)} type="date" /></div>
+            </GeneratorBase>;
+        };
+
+        // 101. GERADOR DE ORÇAMENTO (COPIADO)
+        const BudgetGenerator = ({ onBack }) => {
+            const [data, setData] = useState({ client: 'Cliente XPTO', clientDetails: 'Rua Principal, 123 - Belo Horizonte/MG', provider: 'Sua Empresa/Nome', providerDetails: 'CNPJ: 12.345.678/0001-99', date: new Date().toISOString().split('T')[0], validUntil: '30 dias', obs: 'O preço não inclui custos com frete ou materiais.' });
+            const [items, setItems] = useState([{ desc: 'Consultoria Estratégica', qty: 2, price: 500 }]);
+            const [logo, setLogo] = useState(null);
+            const [template, setTemplate] = useState('modern');
+
+            const handleChange = (field, val) => setData(prev => ({ ...prev, [field]: val }));
+            const updateItem = (i, field, val) => { const newItems = [...items]; newItems[i][field] = val; setItems(newItems); };
+            const addItem = () => setItems([...items, { desc: 'Novo Item', qty: 1, price: 0 }]);
+            const removeItem = (i) => setItems(items.filter((_, idx) => idx !== i));
+            const total = items.reduce((acc, item) => acc + (item.qty * item.price), 0);
+
+            const getTemplateClass = () => {
+                switch(template) {
+                    case 'simple': return "font-mono border-2 border-black";
+                    case 'formal': return "font-serif border border-stone-300";
+                    default: return "font-sans border border-[#dad7cd] rounded-2xl";
+                }
+            };
+
+            const Content = (
+                <div className={`bg-white w-full max-w-[800px] p-10 text-black relative ${getTemplateClass()} min-h-[800px]`}>
+                    <div className={`flex justify-between items-start mb-8 ${template === 'modern' ? 'border-b-2 border-[#606c38] pb-6' : 'border-b border-black pb-4'}`}>
+                        <div className="flex items-center gap-4">
+                            {logo ? <img src={logo} alt="Logo" className="h-20 object-contain" /> : <div className="h-16 w-16 bg-gray-200 flex items-center justify-center text-xs text-center text-gray-500">Logo</div>}
+                            <div><h1 className="text-3xl font-bold uppercase">Orçamento</h1><p className="text-sm">Data: {new Date(data.date).toLocaleDateString('pt-BR')}</p></div>
+                        </div>
+                        <div className="text-right text-sm"><p className="font-bold">{data.provider || "Sua Empresa"}</p><p className="max-w-[200px]">{data.providerDetails}</p></div>
+                    </div>
+                    <div className="mb-8 p-4 bg-gray-50 rounded">
+                        <p className="text-xs uppercase font-bold text-gray-500 mb-1">Cliente</p>
+                        <p className="font-bold text-lg">{data.client || "Nome do Cliente"}</p>
+                        <p>{data.clientDetails}</p>
+                    </div>
+                    <table className="w-full mb-8 text-sm">
+                        <thead className={`border-b-2 ${template === 'modern' ? 'border-[#606c38] text-[#606c38]' : 'border-black text-black'}`}>
+                            <tr><th className="text-left py-2">Descrição</th><th className="text-center py-2">Qtd</th><th className="text-right py-2">Unit.</th><th className="text-right py-2">Total</th></tr>
+                        </thead>
+                        <tbody className="divide-y divide-gray-200">
+                            {items.map((item, i) => (
+                                <tr key={i}>
+                                    <td className="py-3">{item.desc || "Item..."}</td>
+                                    <td className="text-center py-3">{item.qty}</td>
+                                    <td className="text-right py-3">{formatCurrency(item.price)}</td>
+                                    <td className="text-right py-3 font-bold">{formatCurrency(item.price * item.qty)}</td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                    <div className="flex justify-end mb-12">
+                        <div className="w-1/2 border-t border-black pt-4 flex justify-between items-center">
+                            <span className="text-lg">Total Geral</span>
+                            <span className={`text-2xl font-bold ${template === 'modern' ? 'text-[#283618]' : ''}`}>{formatCurrency(total)}</span>
+                        </div>
+                    </div>
+                    {data.validUntil && <p className="text-sm text-gray-600 mb-2"><strong>Validade:</strong> {data.validUntil}</p>}
+                    {data.obs && <div className="text-sm text-gray-600 p-4 border rounded bg-gray-50"><strong>Observações:</strong><br/>{data.obs}</div>}
+                </div>
+            );
+
+            return <GeneratorBase title="Gerador de Orçamento" onBack={onBack} data={data} template={template} setTemplate={setTemplate} logo={logo} setLogo={setLogo} previewContent={Content}>
+                <InputGroup label="Sua Empresa" value={data.provider} onChange={v => handleChange('provider', v)} type="text" />
+                <InputGroup label="Seus Dados (CNPJ/Endereço)" value={data.providerDetails} onChange={v => handleChange('providerDetails', v)} type="text" />
+                <div className="border-t border-dashed my-4"></div>
+                <InputGroup label="Cliente" value={data.client} onChange={v => handleChange('client', v)} type="text" />
+                <InputGroup label="Dados Cliente" value={data.clientDetails} onChange={v => handleChange('clientDetails', v)} type="text" />
+                <div className="border-t border-dashed my-4 pt-2">
+                    <div className="flex justify-between items-center mb-2"><label className="text-sm font-bold text-[#283618]">Itens</label><button onClick={addItem} className="text-xs bg-[#e9edc9] px-2 py-1 rounded font-bold flex items-center gap-1 active:scale-95"><Icons.Plus size={12}/> Adicionar</button></div>
+                    {items.map((item, i) => (
+                        <div key={i} className="flex gap-2 mb-2">
+                            <input className="flex-1 p-2 border rounded text-xs" placeholder="Item" value={item.desc} onChange={e => updateItem(i, 'desc', e.target.value)} />
+                            <input className="w-12 p-2 border rounded text-xs text-center" type="number" value={item.qty} onChange={e => updateItem(i, 'qty', Number(e.target.value))} />
+                            <input className="w-20 p-2 border rounded text-xs text-right" type="number" placeholder="R$" value={item.price} onChange={e => updateItem(i, 'price', Number(e.target.value))} />
+                            {items.length > 1 && <button onClick={() => removeItem(i)} className="text-red-400 active:scale-95"><Icons.Trash size={16}/></button>}
+                        </div>
+                    ))}
+                </div>
+                <InputGroup label="Validade (Ex: 15 dias)" value={data.validUntil} onChange={v => handleChange('validUntil', v)} type="text" />
+                <InputGroup label="Observações" value={data.obs} onChange={v => handleChange('obs', v)} type="text" />
+            </GeneratorBase>;
+        };
+
+        // 102. DECLARAÇÃO DE CONTEÚDO (COPIADO)
+        const ContentDeclGenerator = ({ onBack }) => {
+            const [data, setData] = useState({ senderName: 'SEU NOME COMPLETO', senderDoc: '111.111.111-11', senderAddr: 'Rua das Flores, 55', senderCity: 'São Paulo', senderUF: 'SP', recName: 'Nome do Destinatário', recDoc: '222.222.222-22', recAddr: 'Av. Brasil, 400', recCity: 'Rio de Janeiro', recUF: 'RJ' });
+            const [items, setItems] = useState([{ desc: 'Camiseta de algodão', qty: 1, val: 50.00 }]);
+            const [logo, setLogo] = useState(null);
+            const [template, setTemplate] = useState('formal'); 
+
+            const handleChange = (field, val) => setData(prev => ({ ...prev, [field]: val }));
+            const updateItem = (i, field, val) => { const n = [...items]; n[i][field] = val; setItems(n); };
+            const addItem = () => setItems([...items, { desc: 'Novo Item', qty: 1, val: 0 }]);
+            const removeItem = (i) => setItems(items.filter((_, idx) => idx !== i));
+            const totalVal = items.reduce((acc, i) => acc + (i.val * i.qty), 0);
+            const totalQty = items.reduce((acc, i) => acc + i.qty, 0);
+
+            const Content = (
+                <div className="bg-white w-full max-w-[800px] p-8 text-black border border-black min-h-[800px] text-sm font-sans">
+                    <h1 className="text-center font-bold text-xl mb-4 uppercase border-b-2 border-black pb-2">Declaração de Conteúdo</h1>
+                    <div className="grid grid-cols-2 gap-4 mb-4">
+                        <div className="border border-black p-2">
+                            <h3 className="font-bold bg-gray-200 px-1 mb-1">REMETENTE</h3>
+                            <p><strong>Nome:</strong> {data.senderName}</p>
+                            <p><strong>CPF/CNPJ:</strong> {data.senderDoc}</p>
+                            <p><strong>Endereço:</strong> {data.senderAddr}</p>
+                            <p><strong>Cidade/UF:</strong> {data.senderCity}/{data.senderUF}</p>
+                        </div>
+                        <div className="border border-black p-2">
+                            <h3 className="font-bold bg-gray-200 px-1 mb-1">DESTINATÁRIO</h3>
+                            <p><strong>Nome:</strong> {data.recName}</p>
+                            <p><strong>CPF/CNPJ:</strong> {data.recDoc}</p>
+                            <p><strong>Endereço:</strong> {data.recAddr}</p>
+                            <p><strong>Cidade/UF:</strong> {data.recCity}/{data.recUF}</p>
+                        </div>
+                    </div>
+                    <table className="w-full border border-black mb-4 text-xs">
+                        <thead><tr className="bg-gray-200"><th className="border p-1">ITEM</th><th className="border p-1">CONTEÚDO</th><th className="border p-1">QTD</th><th className="border p-1">VALOR (R$)</th></tr></thead>
+                        <tbody>
+                            {items.map((it, i) => (
+                                <tr key={i}>
+                                    <td className="border border-black p-1 text-center">{i+1}</td>
+                                    <td className="border border-black p-1">{it.desc}</td>
+                                    <td className="border border-black p-1 text-center">{it.qty}</td>
+                                    <td className="border border-black p-1 text-right">{formatCurrency(it.val)}</td>
+                                </tr>
+                            ))}
+                            <tr className="font-bold bg-gray-100">
+                                <td colSpan="2" className="border border-black p-1 text-right">TOTAIS</td>
+                                <td className="border border-black p-1 text-center">{totalQty}</td>
+                                <td className="border border-black p-1 text-right">{formatCurrency(totalVal)}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <div className="text-xs mb-8">
+                        <p className="mb-2">Declaro que não me enquadro no conceito de contribuinte habitual do ICMS, não realizando operações de circulação de mercadorias com habitualidade ou em volume que caracterize intuito comercial.</p>
+                        <p>Declaro ainda que a não apresentação da Nota Fiscal para esta remessa é de minha inteira responsabilidade perante a fiscalização.</p>
+                    </div>
+                    <div className="text-center mt-12">
+                        <div className="border-t border-black w-64 mx-auto mb-1"></div>
+                        <p>Assinatura do Declarante/Remetente</p>
+                        <p className="mt-2">{data.senderCity}, {new Date().toLocaleDateString('pt-BR')}</p>
+                    </div>
+                </div>
+            );
+
+            return <GeneratorBase title="Declaração de Conteúdo" onBack={onBack} data={data} template={template} setTemplate={setTemplate} logo={logo} setLogo={setLogo} previewContent={Content}>
+                <div className="p-2 bg-gray-100 rounded mb-2 font-bold text-xs text-center">REMETENTE</div>
+                <InputGroup label="Nome" value={data.senderName} onChange={v => handleChange('senderName', v)} type="text" />
+                <div className="grid grid-cols-2 gap-2">
+                    <InputGroup label="CPF/CNPJ" value={data.senderDoc} onChange={v => handleChange('senderDoc', v)} type="text" />
+                    <InputGroup label="Cidade/UF" value={data.senderCity} onChange={v => handleChange('senderCity', v)} type="text" />
+                </div>
+                <InputGroup label="Endereço Completo" value={data.senderAddr} onChange={v => handleChange('senderAddr', v)} type="text" />
+                
+                <div className="p-2 bg-gray-100 rounded mb-2 font-bold text-xs text-center mt-4">DESTINATÁRIO</div>
+                <InputGroup label="Nome" value={data.recName} onChange={v => handleChange('recName', v)} type="text" />
+                <div className="grid grid-cols-2 gap-2">
+                    <InputGroup label="CPF/CNPJ" value={data.recDoc} onChange={v => handleChange('recDoc', v)} type="text" />
+                    <InputGroup label="Cidade/UF" value={data.recCity} onChange={v => handleChange('recCity', v)} type="text" />
+                </div>
+                <InputGroup label="Endereço Completo" value={data.recAddr} onChange={v => handleChange('recAddr', v)} type="text" />
+
+                <div className="mt-4 pt-2 border-t border-dashed">
+                    <div className="flex justify-between mb-2"><label className="text-sm font-bold">Itens</label><button onClick={addItem} className="text-xs bg-[#e9edc9] px-2 py-1 rounded active:scale-95"><Icons.Plus size={12}/></button></div>
+                    {items.map((it, i) => (
+                        <div key={i} className="flex gap-2 mb-2">
+                            <input className="flex-1 text-xs p-2 border rounded" placeholder="Conteúdo" value={it.desc} onChange={e => updateItem(i, 'desc', e.target.value)} />
+                            <input className="w-12 text-xs p-2 border rounded" type="number" value={it.qty} onChange={e => updateItem(i, 'qty', Number(e.target.value))} />
+                            <input className="w-16 text-xs p-2 border rounded" type="number" placeholder="Val" value={it.val} onChange={e => updateItem(i, 'val', Number(e.target.value))} />
+                            {items.length > 1 && <button onClick={() => removeItem(i)} className="text-red-400 active:scale-95"><Icons.Trash size={16}/></button>}
+                        </div>
+                    ))}
+                </div>
+            </GeneratorBase>;
+        };
+
+        // 103. NOTA PROMISSÓRIA (COPIADO)
+        const PromissoryGenerator = ({ onBack }) => {
+            const [data, setData] = useState({ 
+                value: 1500.00, dueDate: '2026-06-25', 
+                creditor: 'Banco Planilhei S.A.', creditorDoc: '11.222.333/0001-44', 
+                debtor: 'José da Silva', debtorDoc: '444.555.666-77', debtorAddr: 'Rua dos Limões, 100 - Bairro Centro', 
+                city: 'São Paulo', issueDate: new Date().toISOString().split('T')[0] 
+            });
+            const [logo, setLogo] = useState(null);
+            const [template, setTemplate] = useState('formal');
+            const handleChange = (field, val) => setData(prev => ({ ...prev, [field]: val }));
+            
+            const getTemplateClass = () => template === 'simple' ? "font-mono" : "font-serif";
+
+            const Content = (
+                <div className={`bg-white w-full max-w-[800px] p-12 text-black border-4 border-double border-gray-300 min-h-[400px] ${getTemplateClass()} relative`}>
+                    <div className="flex justify-between items-end mb-8 border-b border-black pb-2">
+                        <h1 className="text-4xl font-bold uppercase tracking-widest">Nota Promissória</h1>
+                        <div className="text-right">
+                            <span className="text-sm block">Vencimento</span>
+                            <span className="text-xl font-bold">{data.dueDate ? new Date(data.dueDate).toLocaleDateString('pt-BR') : "__/__/____"}</span>
+                        </div>
+                        <div className="text-right ml-8">
+                            <span className="text-sm block">Valor</span>
+                            <span className="text-2xl font-bold">{formatCurrency(data.value || 0)}</span>
+                        </div>
+                    </div>
+                    <div className="text-justify text-lg leading-loose mb-12">
+                        <p>Aos <strong>{data.dueDate ? new Date(data.dueDate).toLocaleDateString('pt-BR') : "___/___/____"}</strong>, pagarei(emos) por esta única via de NOTA PROMISSÓRIA a <strong> {data.creditor || "NOME DO CREDOR"}</strong> {data.creditorDoc && `(CPF/CNPJ: ${data.creditorDoc})`}, ou à sua ordem, a quantia de <strong>{formatCurrency(data.value || 0)}</strong> em moeda corrente deste país.</p>
+                        <p className="mt-4">Pagável em: <strong>{data.city || "CIDADE DE PAGAMENTO"}</strong>.</p>
+                    </div>
+                    <div className="grid grid-cols-2 gap-12 mt-16">
+                        <div>
+                            <p className="text-xs font-bold mb-1">EMITENTE (DEVEDOR)</p>
+                            <p className="border-b border-dotted border-black pb-1">{data.debtor}</p>
+                            <p className="text-xs mt-1">CPF/CNPJ: {data.debtorDoc}</p>
+                            <p className="text-xs">{data.debtorAddr}</p>
+                        </div>
+                        <div className="text-center">
+                            <div className="border-b border-black mb-2 h-8"></div>
+                            <p className="text-xs font-bold">Assinatura</p>
+                        </div>
+                    </div>
+                    <div className="mt-8 text-xs text-gray-500 text-right">
+                        Data de Emissão: {new Date(data.issueDate).toLocaleDateString('pt-BR')}
+                    </div>
+                </div>
+            );
+
+            return <GeneratorBase title="Nota Promissória" onBack={onBack} data={data} template={template} setTemplate={setTemplate} logo={logo} setLogo={setLogo} previewContent={Content}>
+                <InputGroup label="Valor (R$)" value={data.value} onChange={v => handleChange('value', v)} prefix="R$" type="number" />
+                <InputGroup label="Data de Vencimento" value={data.dueDate} onChange={v => handleChange('dueDate', v)} type="date" />
+                <div className="border-t border-dashed my-4"></div>
+                <InputGroup label="Credor (Quem recebe)" value={data.creditor} onChange={v => handleChange('creditor', v)} type="text" />
+                <InputGroup label="CPF/CNPJ Credor" value={data.creditorDoc} onChange={v => handleChange('creditorDoc', v)} type="text" optional />
+                <div className="border-t border-dashed my-4"></div>
+                <InputGroup label="Devedor (Quem paga)" value={data.debtor} onChange={v => handleChange('debtor', v)} type="text" />
+                <InputGroup label="CPF/CNPJ Devedor" value={data.debtorDoc} onChange={v => handleChange('debtorDoc', v)} type="text" />
+                <InputGroup label="Endereço Devedor" value={data.debtorAddr} onChange={v => handleChange('debtorAddr', v)} type="text" />
+                <div className="grid grid-cols-2 gap-4 mt-4">
+                    <InputGroup label="Cidade Pagamento" value={data.city} onChange={v => handleChange('city', v)} type="text" />
+                    <InputGroup label="Data Emissão" value={data.issueDate} onChange={v => handleChange('issueDate', v)} type="date" />
+                </div>
+            </GeneratorBase>;
+        };
+
+        // 104. CONTRATO DE SERVIÇOS (COPIADO)
+        const ContractGenerator = ({ onBack }) => {
+            const [data, setData] = useState({ 
+                contractor: 'Empresa Alpha Ltda.', contractorDoc: '55.444.333/0001-22', 
+                hired: 'João Prestador de Serviços', hiredDoc: '123.456.789-00', 
+                service: 'Desenvolvimento e manutenção de website institucional pelo período de 6 meses.', value: 8500.00, deadline: '30/12/2026', city: 'Belo Horizonte', date: new Date().toISOString().split('T')[0] 
+            });
+            const [logo, setLogo] = useState(null);
+            const [template, setTemplate] = useState('formal');
+            const handleChange = (field, val) => setData(prev => ({ ...prev, [field]: val }));
+
+            const Content = (
+                <div className={`bg-white w-full max-w-[800px] p-10 text-black min-h-[900px] text-justify leading-relaxed font-serif`}>
+                    <h1 className="text-2xl font-bold text-center mb-8 uppercase">Contrato de Prestação de Serviços</h1>
+                    <p className="mb-4"><strong>CONTRATANTE:</strong> {data.contractor}, inscrito(a) no CPF/CNPJ sob nº {data.contractorDoc}.<br/>
+                        <strong>CONTRATADO(A):</strong> {data.hired}, inscrito(a) no CPF/CNPJ sob nº {data.hiredDoc}.
+                    </p>
+                    <p className="mb-4">As partes acima identificadas têm, entre si, justo e acertado o presente Contrato de Prestação de Serviços, que se regerá pelas cláusulas seguintes:</p>
+                    <p className="mb-4"><strong>CLÁUSULA 1ª - DO OBJETO:</strong><br/>
+                        O presente contrato tem como objeto a prestação dos seguintes serviços pelo CONTRATADO ao CONTRATANTE: <span className="underline decoration-dotted font-bold">{data.service || "DESCREVA O SERVIÇO AQUI"}</span>.
+                    </p>
+                    <p className="mb-4"><strong>CLÁUSULA 2ª - DO PREÇO E FORMA DE PAGAMENTO:</strong><br/>
+                        Pela prestação dos serviços, o CONTRATANTE pagará ao CONTRATADO a importância de <strong>{formatCurrency(data.value || 0)}</strong>.
+                    </p>
+                    <p className="mb-4"><strong>CLÁUSULA 3ª - DO PRAZO:</strong><br/>
+                        O serviço deverá ser concluído/entregue até: <strong>{data.deadline || "__/__/____"}</strong>.
+                    </p>
+                    <p className="mb-4"><strong>CLÁUSULA 4ª - DO FORO:</strong><br/>
+                        Para dirimir quaisquer controvérsias oriundas do CONTRATO, as partes elegem o foro da comarca de {data.city || "CIDADE DE FORO"};
+                    </p>
+                    <p className="mt-12 text-center">{data.city || "Cidade"}, {new Date(data.date).toLocaleDateString('pt-BR')}.</p>
+                    <div className="grid grid-cols-2 gap-16 mt-16 text-center">
+                        <div><div className="border-t border-black pt-2">CONTRATANTE</div></div>
+                        <div><div className="border-t border-black pt-2">CONTRATADO(A)</div></div>
+                    </div>
+                </div>
+            );
+
+            return <GeneratorBase title="Contrato de Serviço" onBack={onBack} data={data} template={template} setTemplate={setTemplate} logo={logo} setLogo={setLogo} previewContent={Content}>
+                <InputGroup label="Contratante (Cliente)" value={data.contractor} onChange={v => handleChange('contractor', v)} type="text" />
+                <InputGroup label="Doc. Contratante" value={data.contractorDoc} onChange={v => handleChange('contractorDoc', v)} type="text" />
+                <div className="my-4 border-t border-dashed"></div>
+                <InputGroup label="Contratado (Você)" value={data.hired} onChange={v => handleChange('hired', v)} type="text" />
+                <InputGroup label="Doc. Contratado" value={data.hiredDoc} onChange={v => handleChange('hiredDoc', v)} type="text" />
+                <div className="my-4 border-t border-dashed"></div>
+                <InputGroup label="Descrição do Serviço" value={data.service} onChange={v => handleChange('service', v)} type="text" />
+                <InputGroup label="Valor Total (R$)" value={data.value} onChange={v => handleChange('value', v)} type="number" prefix="R$" />
+                <InputGroup label="Prazo Entrega (Texto)" value={data.deadline} onChange={v => handleChange('deadline', v)} type="text" />
+                <div className="grid grid-cols-2 gap-4 mt-4"><InputGroup label="Cidade/Foro" value={data.city} onChange={v => handleChange('city', v)} type="text" /><InputGroup label="Data" value={data.date} onChange={v => handleChange('date', v)} type="date" /></div>
+            </GeneratorBase>;
+        };
+
+        // 105. RECIBO DE SALÁRIO (HOLERITE) (COPIADO)
+        const PaystubGenerator = ({ onBack }) => {
+            const [data, setData] = useState({ employer: 'Nome da Empresa', employerDoc: 'XX.XXX.XXX/0001-XX', employee: 'Nome do Funcionário', role: 'Assistente Administrativo', ref: '11/2025', payDate: new Date().toISOString().split('T')[0] });
+            const [earnings, setEarnings] = useState([{ desc: 'Salário Base', ref: '30d', val: 3000.00 }]);
+            const [deductions, setDeductions] = useState([{ desc: 'INSS', ref: '7.5%', val: 225.00 }]);
+            const [logo, setLogo] = useState(null);
+            const [template, setTemplate] = useState('formal');
+
+            const handleChange = (field, val) => setData(prev => ({ ...prev, [field]: val }));
+            const updateItem = (list, setList, i, field, val) => { const n = [...list]; n[i][field] = val; setList(n); };
+            const addItem = (list, setList) => setList([...list, { desc: '', ref: '', val: 0 }]);
+            const removeItem = (list, setList, i) => setList(list.filter((_, idx) => idx !== i));
+            
+            const totalEarn = earnings.reduce((acc, i) => acc + (Number(i.val) || 0), 0);
+            const totalDed = deductions.reduce((acc, i) => acc + (Number(i.val) || 0), 0);
+            const net = totalEarn - totalDed;
+
+            const Content = (
+                <div className="bg-white w-full max-w-[800px] p-6 text-black border border-black min-h-[500px] font-mono text-sm">
+                    <div className="border-b border-black pb-2 mb-2 flex justify-between">
+                        <div>
+                            <h2 className="font-bold text-lg uppercase">{data.employer || "Nome da Empresa"}</h2>
+                            <p className="text-xs">{data.employerDoc}</p>
+                        </div>
+                        <div className="text-right">
+                            <p className="font-bold">RECIBO DE PAGAMENTO</p>
+                            <p>Ref: {data.ref}</p>
+                        </div>
+                    </div>
+                    <div className="mb-4">
+                        <p><strong>Funcionário:</strong> {data.employee}</p>
+                        <p><strong>Função:</strong> {data.role}</p>
+                    </div>
+                    <table className="w-full border border-black mb-4">
+                        <thead className="bg-gray-200 text-xs">
+                            <tr><th className="border p-1 text-left">DESCRIÇÃO</th><th className="border p-1 w-16">REF</th><th className="border p-1 w-24 text-right">VENCIMENTOS</th><th className="border p-1 w-24 text-right">DESCONTOS</th></tr>
+                        </thead>
+                        <tbody>
+                            {earnings.map((e, i) => <tr key={`e${i}`}>
+                                <td className="border p-1">{e.desc}</td><td className="border p-1 text-center">{e.ref}</td>
+                                <td className="border p-1 text-right">{formatCurrency(e.val)}</td><td className="border p-1"></td>
+                            </tr>)}
+                            {deductions.map((d, i) => <tr key={`d${i}`}>
+                                <td className="border p-1">{d.desc}</td><td className="border p-1 text-center">{d.ref}</td>
+                                <td className="border p-1"></td><td className="border p-1 text-right">{formatCurrency(d.val)}</td>
+                            </tr>)}
+                            {[...Array(Math.max(0, 5 - earnings.length - deductions.length))].map((_, i) => <tr key={i}><td className="border p-1 h-6"></td><td className="border"></td><td className="border"></td><td className="border"></td></tr>)}
+                        </tbody>
+                        <tfoot className="font-bold bg-gray-100">
+                            <tr>
+                                <td colSpan="2" className="border p-1 text-right">TOTAIS</td>
+                                <td className="border p-1 text-right">{formatCurrency(totalEarn)}</td>
+                                <td className="border p-1 text-right">{formatCurrency(totalDed)}</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                    <div className="flex justify-between items-center border border-black p-2 bg-gray-50">
+                        <div><span className="text-xs">LÍQUIDO A RECEBER</span><br/><span className="text-xl font-bold">{formatCurrency(net)}</span></div>
+                        <div className="text-right text-xs">Pago em: {data.payDate ? new Date(data.payDate).toLocaleDateString('pt-BR') : ''}</div>
+                    </div>
+                    <div className="mt-8 text-xs text-center">
+                        <p>DECLARO TER RECEBIDO A IMPORTÂNCIA LÍQUIDA DISCRIMINADA NESTE RECIBO.</p>
+                        <div className="mt-8 border-t border-black w-64 mx-auto pt-1">Assinatura do Funcionário</div>
+                    </div>
+                </div>
+            );
+
+            return <GeneratorBase title="Recibo de Salário (Holerite)" onBack={onBack} data={data} template={template} setTemplate={setTemplate} logo={logo} setLogo={setLogo} previewContent={Content}>
+                <InputGroup label="Empresa" value={data.employer} onChange={v => handleChange('employer', v)} type="text" />
+                <InputGroup label="CNPJ" value={data.employerDoc} onChange={v => handleChange('employerDoc', v)} type="text" />
+                <div className="my-4 border-t border-dashed"></div>
+                <InputGroup label="Funcionário" value={data.employee} onChange={v => handleChange('employee', v)} type="text" />
+                <InputGroup label="Função" value={data.role} onChange={v => handleChange('role', v)} type="text" />
+                <div className="grid grid-cols-2 gap-4 mt-2"><InputGroup label="Mês Ref (Ex: 11/2025)" value={data.ref} onChange={v => handleChange('ref', v)} type="text" /><InputGroup label="Data Pagto" value={data.payDate} onChange={v => handleChange('payDate', v)} type="date" /></div>
+                
+                <div className="mt-4"><label className="text-sm font-bold text-green-700">Vencimentos (+)</label>
+                {earnings.map((e, i) => <div key={i} className="flex gap-1 mb-1"><input className="flex-1 text-xs p-1 border rounded" value={e.desc} onChange={ev => updateItem(earnings, setEarnings, i, 'desc', ev.target.value)} /><input className="w-16 text-xs p-1 border rounded" type="number" value={e.val} onChange={ev => updateItem(earnings, setEarnings, i, 'val', Number(ev.target.value))} />{earnings.length > 1 && <button onClick={() => removeItem(earnings, setEarnings, i)} className="active:scale-95"><Icons.Minus size={14}/></button>}</div>)}
+                <button onClick={() => addItem(earnings, setEarnings)} className="text-xs bg-green-100 px-2 py-1 rounded active:scale-95">Add +</button></div>
+
+                <div className="mt-4"><label className="text-sm font-bold text-red-700">Descontos (-)</label>
+                {deductions.map((d, i) => <div key={i} className="flex gap-1 mb-1"><input className="flex-1 text-xs p-1 border rounded" value={d.desc} onChange={ev => updateItem(deductions, setDeductions, i, 'desc', ev.target.value)} /><input className="w-16 text-xs p-1 border rounded" type="number" value={d.val} onChange={ev => updateItem(deductions, setDeductions, i, 'val', Number(ev.target.value))} />{deductions.length > 1 && <button onClick={() => removeItem(deductions, setDeductions, i)} className="active:scale-95"><Icons.Minus size={14}/></button>}</div>)}
+                <button onClick={() => addItem(deductions, setDeductions)} className="text-xs bg-red-100 px-2 py-1 rounded active:scale-95">Add -</button></div>
+            </GeneratorBase>;
+        };
+
+
+        // --- NAVEGAÇÃO / ROTEAMENTO CENTRAL ---
+
+        const NavItem = ({ id, label, icon: Icon, activeTab, setActiveTab, mobile, setMobileMenuOpen }) => {
+            const isActive = activeTab === id;
+            const baseClass = mobile 
+                ? "block w-full text-left py-3 px-4 border-b border-[#2f3e2f] hover:bg-[#283618] transition-colors text-[#dad7cd]"
+                : `flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all duration-300 ${isActive ? 'bg-[#3a5a40] text-white shadow-md' : 'text-[#a3b18a] hover:bg-[#334224] hover:text-[#e9edc9]'}`;
+            
+            return (
+                <button 
+                    onClick={() => { 
+                        setActiveTab(id); 
+                        if(mobile && setMobileMenuOpen) setMobileMenuOpen(false); 
+                    }} 
+                    className={baseClass}
+                >
+                    {!mobile && <Icon size={14} />} {label}
+                </button>
+            );
+        };
+
+        const QuickAction = ({ icon: Icon, label, action }) => (
+            <button onClick={action} className="flex flex-col items-center gap-2 p-4 rounded-2xl bg-[#f9f9f7] border border-[#dad7cd] hover:border-[#606c38] hover:bg-white transition-all group w-full active:scale-95">
+                <div className="bg-[#e9edc9] p-3 rounded-full text-[#3a5a40] group-hover:scale-110 transition-transform">
+                    <Icon size={20} />
+                </div>
+                <span className="text-xs font-bold text-[#283618] text-center">{label}</span>
+            </button>
+        );
+
+        function App() {
+            // Adicionado 'generators' como aba
+            const [activeTab, setActiveTab] = useState('home');
+            const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+            const [activeCalc, setActiveCalc] = useState(null); // Usado para Calculadoras E Geradores
+
+            const goToCalc = (calcId) => { setActiveTab('calculators'); setActiveCalc(calcId); };
+            const goToGen = (genId) => { setActiveTab('generators'); setActiveCalc(genId); }; // Nova função para Geradores
+            const handleMenuNav = (tab) => { setActiveTab(tab); setMobileMenuOpen(false); setActiveCalc(null); };
+
+            const renderContent = () => {
+                // Roteamento de Calculadoras (mantido)
+                if (activeTab === 'calculators' && activeCalc) {
+                    if (activeCalc === 'pricing') return <PricingCalc onBack={() => setActiveCalc(null)} />;
+                    if (activeCalc === 'product') return <ProductPricingCalc onBack={() => setActiveCalc(null)} />;
+                    if (activeCalc === 'interest') return <CompoundInterestCalc onBack={() => setActiveCalc(null)} />;
+                    if (activeCalc === 'employee') return <EmployeeCostCalc onBack={() => setActiveCalc(null)} />;
+                    if (activeCalc === 'clt_pj') return <CltPjCompareCalc onBack={() => setActiveCalc(null)} />;
+                    if (activeCalc === 'net_salary') return <NetSalaryCalc onBack={() => setActiveCalc(null)} />;
+                    if (activeCalc === 'discount') return <DiscountCalc onBack={() => setActiveCalc(null)} />;
+                    if (activeCalc === 'emergency') return <EmergencyFundCalc onBack={() => setActiveCalc(null)} />;
+                }
+
+                // Roteamento de Geradores (NOVO)
+                if (activeTab === 'generators' && activeCalc) {
+                    if (activeCalc === 'receipt') return <ReceiptGenerator onBack={() => setActiveCalc(null)} />;
+                    if (activeCalc === 'budget') return <BudgetGenerator onBack={() => setActiveCalc(null)} />;
+                    if (activeCalc === 'content_decl') return <ContentDeclGenerator onBack={() => setActiveCalc(null)} />;
+                    if (activeCalc === 'promissory') return <PromissoryGenerator onBack={() => setActiveCalc(null)} />;
+                    if (activeCalc === 'contract') return <ContractGenerator onBack={() => setActiveCalc(null)} />;
+                    if (activeCalc === 'paystub') return <PaystubGenerator onBack={() => setActiveCalc(null)} />;
+                }
+
+
+                // TELA INICIAL DA ABA CALCULADORAS (antiga)
+                if (activeTab === 'calculators') {
+                    return (
+                        <div className="max-w-6xl mx-auto animate-fadeIn">
+                            <div className="text-center mb-10">
+                                <h2 className="text-3xl font-bold text-[#283618] mb-3">Central de Cálculos</h2>
+                                <p className="text-stone-600">Escolha a ferramenta ideal para o seu momento.</p>
+                            </div>
+                            
+                            <div className="mb-8">
+                                <h3 className="text-lg font-bold text-[#283618] mb-4 border-b border-[#dad7cd] pb-2">Negócios & Freelancers</h3>
+                                <div className="grid md:grid-cols-3 gap-5">
+                                    <div onClick={() => setActiveCalc('pricing')} className="bg-white p-6 rounded-2xl border border-[#dad7cd] hover:border-[#606c38] cursor-pointer group flex items-start gap-4 hover:shadow-lg transition-all active:scale-95">
+                                        <div className="w-10 h-10 bg-[#283618] rounded-xl flex items-center justify-center text-[#e9edc9] group-hover:bg-[#3a5a40] transition-colors"><Icons.Briefcase size={20}/></div>
+                                        <div><h3 className="font-bold text-[#283618]">Precificação Serviços</h3><p className="text-xs text-stone-600 mt-1">Valor hora e mensal.</p></div>
+                                    </div>
+                                    <div onClick={() => setActiveCalc('product')} className="bg-white p-6 rounded-2xl border border-[#dad7cd] hover:border-[#606c38] cursor-pointer group flex items-start gap-4 hover:shadow-lg transition-all active:scale-95">
+                                        <div className="w-10 h-10 bg-[#283618] rounded-xl flex items-center justify-center text-[#e9edc9] group-hover:bg-[#3a5a40] transition-colors"><Icons.Store size={20}/></div>
+                                        <div><h3 className="font-bold text-[#283618]">Preço Produtos</h3><p className="text-xs text-stone-600 mt-1">Margem e Break-even.</p></div>
+                                    </div>
+                                    <div onClick={() => setActiveCalc('employee')} className="bg-white p-6 rounded-2xl border border-[#dad7cd] hover:border-[#606c38] cursor-pointer group flex items-start gap-4 hover:shadow-lg transition-all active:scale-95">
+                                        <div className="w-10 h-10 bg-[#283618] rounded-xl flex items-center justify-center text-[#e9edc9] group-hover:bg-[#3a5a40] transition-colors"><Icons.UserPlus size={20}/></div>
+                                        <div><h3 className="font-bold text-[#283618]">Custo Funcionário</h3><p className="text-xs text-stone-600 mt-1">Quanto custa um CLT.</p></div>
+                                    </div>
+                                    <div onClick={() => setActiveCalc('clt_pj')} className="bg-white p-6 rounded-2xl border border-[#dad7cd] hover:border-[#606c38] cursor-pointer group flex items-start gap-4 hover:shadow-lg transition-all active:scale-95">
+                                        <div className="w-10 h-10 bg-[#283618] rounded-xl flex items-center justify-center text-[#e9edc9] group-hover:bg-[#3a5a40] transition-colors"><Icons.Scale size={20}/></div>
+                                        <div><h3 className="font-bold text-[#283618]">CLT vs PJ</h3><p className="text-xs text-stone-600 mt-1">Qual compensa mais?</p></div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div>
+                                <h3 className="text-lg font-bold text-[#283618] mb-4 border-b border-[#dad7cd] pb-2">Pessoa Física & Investimentos</h3>
+                                <div className="grid md:grid-cols-3 gap-5">
+                                    <div onClick={() => setActiveCalc('interest')} className="bg-white p-6 rounded-2xl border border-[#dad7cd] hover:border-[#606c38] cursor-pointer group flex items-start gap-4 hover:shadow-lg transition-all active:scale-95">
+                                        <div className="w-10 h-10 bg-[#283618] rounded-xl flex items-center justify-center text-[#e9edc9] group-hover:bg-[#3a5a40] transition-colors"><Icons.TrendingUp size={20}/></div>
+                                        <div><h3 className="font-bold text-[#283618]">Juros Compostos</h3><p className="text-xs text-stone-600 mt-1">Simulador de ganhos.</p></div>
+                                    </div>
+                                    <div onClick={() => setActiveCalc('net_salary')} className="bg-white p-6 rounded-2xl border border-[#dad7cd] hover:border-[#606c38] cursor-pointer group flex items-start gap-4 hover:shadow-lg transition-all active:scale-95">
+                                        <div className="w-10 h-10 bg-[#283618] rounded-xl flex items-center justify-center text-[#e9edc9] group-hover:bg-[#3a5a40] transition-colors"><Icons.Wallet size={20}/></div>
+                                        <div><h3 className="font-bold text-[#283618]">Salário Líquido</h3><p className="text-xs text-stone-600 mt-1">Descontos INSS/IRRF.</p></div>
+                                    </div>
+                                    <div onClick={() => setActiveCalc('discount')} className="bg-white p-6 rounded-2xl border border-[#dad7cd] hover:border-[#606c38] cursor-pointer group flex items-start gap-4 hover:shadow-lg transition-all active:scale-95">
+                                        <div className="w-10 h-10 bg-[#283618] rounded-xl flex items-center justify-center text-[#e9edc9] group-hover:bg-[#3a5a40] transition-colors"><Icons.CreditCard size={20}/></div>
+                                        <div><h3 className="font-bold text-[#283618]">À Vista ou Parcelado?</h3><p className="text-xs text-stone-600 mt-1">Calculadora de decisão.</p></div>
+                                    </div>
+                                    <div onClick={() => setActiveCalc('emergency')} className="bg-white p-6 rounded-2xl border border-[#dad7cd] hover:border-[#606c38] cursor-pointer group flex items-start gap-4 hover:shadow-lg transition-all active:scale-95">
+                                        <div className="w-10 h-10 bg-[#283618] rounded-xl flex items-center justify-center text-[#e9edc9] group-hover:bg-[#3a5a40] transition-colors"><Icons.Shield size={20}/></div>
+                                        <div><h3 className="font-bold text-[#283618]">Reserva Emergência</h3><p className="text-xs text-stone-600 mt-1">Planeje sua segurança.</p></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    );
+                }
+
+                // TELA INICIAL DA ABA GERADORES (NOVO)
+                if (activeTab === 'generators') {
+                    return (
+                        <div className="max-w-6xl mx-auto animate-fadeIn">
+                            <div className="text-center mb-10">
+                                <h2 className="text-3xl font-bold text-[#283618] mb-3">Geradores de Documentos</h2>
+                                <p className="text-stone-600">Crie documentos profissionais prontos para impressão com sua logo.</p>
+                            </div>
+                            <div className="grid md:grid-cols-3 gap-6">
+                                <FeatureCard icon={Icons.FileText} title="Recibo Simples" desc="Com canhoto e logo. Ideal para prestadores de serviço." action={() => goToGen('receipt')} />
+                                <FeatureCard icon={Icons.ScrollText} title="Orçamento" desc="Crie propostas comerciais com tabela de itens." action={() => goToGen('budget')} />
+                                <FeatureCard icon={Icons.Truck} title="Declaração Conteúdo" desc="Modelo oficial dos Correios para envio sem Nota Fiscal." action={() => goToGen('content_decl')} />
+                                <FeatureCard icon={Icons.Banknote} title="Nota Promissória" desc="Documento de promessa de dívida com valor legal." action={() => goToGen('promissory')} />
+                                <FeatureCard icon={Icons.FileText} title="Contrato Serviço" desc="Minuta padrão para formalizar serviços." action={() => goToGen('contract')} />
+                                <FeatureCard icon={Icons.UserPlus} title="Recibo Salário" desc="Holerite simples para pequenos empregadores." action={() => goToGen('paystub')} />
+                            </div>
+                        </div>
+                    );
+                }
+
+                // TELA INICIAL (Padrão: 'home')
+                return (
+                    <div className="space-y-10 animate-fadeIn">
+                        {/* HERO RENOVADO */}
+                        <div className="bg-[#283618] rounded-3xl p-8 md:p-14 text-white shadow-2xl relative overflow-hidden border border-[#3a5a40]">
+                            <div className="absolute top-0 right-0 w-96 h-96 bg-[#3a5a40] rounded-full mix-blend-screen opacity-20 blur-3xl -translate-y-1/2 translate-x-1/2"></div>
+                            <div className="relative z-10 max-w-3xl">
+                                <div className="inline-flex items-center gap-2 bg-[#3a5a40]/50 px-3 py-1 rounded-full mb-6 border border-[#4a6b50]">
+                                    <span className="w-2 h-2 rounded-full bg-[#e9edc9]"></span>
+                                    <span className="text-xs font-bold text-[#e9edc9] uppercase tracking-wider">Planilhei 3.8</span>
+                                </div>
+                                <h1 className="text-4xl md:text-6xl font-bold mb-6 font-serif tracking-tight text-[#fefae0] leading-tight">Decisões inteligentes, <br/>resultados reais.</h1>
+                                <p className="text-lg md:text-xl text-[#a3b18a] mb-8 max-w-xl font-light">Uma suíte de ferramentas financeiras gratuitas e sem cadastro para simplificar sua vida e seu negócio.</p>
+                                <button onClick={() => handleMenuNav('calculators')} className="bg-[#e9edc9] text-[#283618] px-8 py-4 rounded-xl font-bold hover:bg-white hover:scale-105 transition-all shadow-[0_0_20px_rgba(233,237,201,0.2)] flex items-center justify-center gap-2 active:scale-95"><Icons.Calculator size={20} /> Ver Todas as Ferramentas</button>
+                            </div>
+                        </div>
+
+                        {/* ACESSO RÁPIDO (NOVO) */}
+                        <div>
+                            <h3 className="text-lg font-bold text-[#283618] mb-4 flex items-center gap-2"><Icons.Zap className="text-[#606c38]" size={20} /> O que você quer fazer hoje?</h3>
+                            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                                <QuickAction icon={Icons.Briefcase} label="Precificar Serviço" action={() => goToCalc('pricing')} />
+                                <QuickAction icon={Icons.Store} label="Precificar Produto" action={() => goToCalc('product')} />
+                                <QuickAction icon={Icons.Wallet} label="Ver Salário Líquido" action={() => goToCalc('net_salary')} />
+                                <QuickAction icon={Icons.TrendingUp} label="Simular Juros" action={() => goToCalc('interest')} />
+                            </div>
+                        </div>
+                        
+                        {/* DESTAQUES */}
+                        <div className="grid md:grid-cols-3 gap-6">
+                            <FeatureCard icon={Icons.Scale} title="CLT vs PJ" desc="Compare propostas de emprego e veja qual modelo paga mais no final do mês." action={() => goToCalc('clt_pj')} />
+                            <FeatureCard icon={Icons.FileText} title="Gerar Recibo" desc="Crie recibos prontos para impressão ou PDF de forma simples e rápida." action={() => goToGen('receipt')} />
+                            <FeatureCard icon={Icons.Shield} title="Reserva de Emergência" desc="Calcule quanto você precisa ter guardado para dormir tranquilo." action={() => goToCalc('emergency')} />
+                        </div>
+
+                        {/* BLOCO POR QUE USAR (NOVO) */}
+                        <div className="bg-white p-8 rounded-3xl border border-[#dad7cd] text-center">
+                            <h3 className="text-2xl font-serif font-bold text-[#283618] mb-8">Por que usar o Planilhei?</h3>
+                            <div className="grid md:grid-cols-3 gap-8">
+                                <div className="flex flex-col items-center">
+                                    <div className="bg-[#f1f3f0] p-4 rounded-full text-[#3a5a40] mb-4"><Icons.Lock size={24} /></div>
+                                    <h4 className="font-bold text-[#283618] mb-2">100% Privado</h4>
+                                    <p className="text-sm text-stone-600">Seus dados ficam no seu dispositivo. Nada é enviado para nossos servidores.</p>
+                                </div>
+                                <div className="flex flex-col items-center">
+                                    <div className="bg-[#f1f3f0] p-4 rounded-full text-[#3a5a40] mb-4"><Icons.MousePointer size={24} /></div>
+                                    <h4 className="font-bold text-[#283618] mb-2">Sem Cadastro</h4>
+                                    <p className="text-sm text-stone-600">Não pedimos e-mail nem senha. Acesse, calcule e resolva seu problema.</p>
+                                </div>
+                                <div className="flex flex-col items-center">
+                                    <div className="bg-[#f1f3f0] p-4 rounded-full text-[#3a5a40] mb-4"><Icons.CheckCircle2 size={24} /></div>
+                                    <h4 className="font-bold text-[#283618] mb-2">Focado no Resultado</h4>
+                                    <p className="text-sm text-stone-600">Ferramentas diretas ao ponto, sem termos técnicos desnecessários.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                );
+            };
+
+            return (
+                <div className="min-h-screen bg-[#f1f3f0] font-sans text-[#2c3e2c]">
+                    <header className="bg-[#1a261a] text-white shadow-lg sticky top-0 z-50 border-b border-[#2f3e2f]">
+                        <div className="container mx-auto px-4 py-3 flex justify-between items-center">
+                            <div className="flex items-center space-x-3 cursor-pointer" onClick={() => handleMenuNav('home')}>
+                                <div className="bg-[#3a5a40] p-2 rounded-lg"><Icons.Calculator className="text-[#e9edc9] w-6 h-6" /></div>
+                                <div><span className="text-xl font-bold tracking-tight text-[#e9edc9] block leading-none">Planilhei</span><span className="text-[10px] text-[#a3b18a] tracking-widest uppercase">Portal Financeiro</span></div>
+                            </div>
+                            {/* NOVA NAVEGAÇÃO DESKTOP COM "GERADORES" */}
+                            <nav className="hidden md:flex space-x-1 bg-[#283618] p-1 rounded-xl">
+                                <NavItem id="home" label="Início" icon={Icons.Store} activeTab={activeTab} setActiveTab={handleMenuNav} />
+                                <NavItem id="calculators" label="Calculadoras" icon={Icons.Calculator} activeTab={activeTab} setActiveTab={handleMenuNav} />
+                                <NavItem id="generators" label="Geradores" icon={Icons.FileText} activeTab={activeTab} setActiveTab={handleMenuNav} /> {/* NOVO ITEM */}
+                            </nav>
+                            <button className="md:hidden text-[#e9edc9]" onClick={() => setMobileMenuOpen(!mobileMenuOpen)}>{mobileMenuOpen ? <Icons.X /> : <Icons.Menu />}</button>
+                        </div>
+                        {/* NOVA NAVEGAÇÃO MOBILE COM "GERADORES" */}
+                        {mobileMenuOpen && (
+                            <div className="md:hidden bg-[#1a261a] p-4 border-t border-[#2f3e2f]">
+                                <NavItem id="home" label="Início" setActiveTab={handleMenuNav} setMobileMenuOpen={setMobileMenuOpen} mobile />
+                                <NavItem id="calculators" label="Calculadoras" setActiveTab={handleMenuNav} setMobileMenuOpen={setMobileMenuOpen} mobile />
+                                <NavItem id="generators" label="Geradores" setActiveTab={handleMenuNav} setMobileMenuOpen={setMobileMenuOpen} mobile /> {/* NOVO ITEM */}
+                            </div>
+                        )}
+                    </header>
+                    <main className="container mx-auto px-4 py-8 mb-20 md:mb-0 max-w-6xl">{renderContent()}</main>
+                    <footer className="bg-[#1a261a] text-[#a3b18a] py-12 mt-12 border-t border-[#2f3e2f]">
+                        <div className="container mx-auto px-4 text-center">
+                            <div className="bg-[#283618] p-3 rounded-full w-fit mx-auto mb-6"><Icons.Sprout size={32} className="text-[#606c38]" /></div>
+                            <p className="mb-2 font-medium text-[#e9edc9]">© 2025 Planilhei.com.br</p>
+                            <p className="opacity-60 text-sm max-w-md mx-auto">Cultivando sua liberdade financeira através de ferramentas simples.</p>
+                        </div>
+                    </footer>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
